@@ -9,11 +9,7 @@
 //  The original program files are never modified.
 // ============================================================================
 
-#include <Windows.h>
-#include <TlHelp32.h>
-#include <string>
-#include <vector>
-#include <cstdint>
+#include "../../../shared/runtime/launcher_support.h"
 #include "frame_capture_launcher.h"
 
 #ifdef EMBERGEN_PROFILE_BUILD
@@ -22,87 +18,8 @@ extern "C" __declspec(dllexport) const char* EmberGenChineseDiagnosticLauncher()
 
 namespace {
 
-// Returns the directory component of a path (everything before the last \ or /).
-std::wstring GetParentDirectory(const std::wstring& path) {
-    const size_t slash = path.find_last_of(L"\\/");
-    return slash == std::wstring::npos ? L"" : path.substr(0, slash);
-}
-
 void ShowLauncherError(const wchar_t* message) {
     MessageBoxW(nullptr, message, L"EmberGen 中文补丁", MB_OK | MB_ICONERROR);
-}
-
-LPTHREAD_START_ROUTINE ResolveLoadLibraryEntryPoint(DWORD processId) {
-    HMODULE localKernel = GetModuleHandleW(L"kernel32.dll");
-    if (!localKernel) return nullptr;
-    FARPROC localFunction = GetProcAddress(localKernel, "LoadLibraryW");
-    if (!localFunction) return nullptr;
-    // An export may be forwarded to KernelBase. Compute the RVA relative to
-    // the module actually containing the resolved function, not kernel32.
-    HMODULE owner = nullptr;
-    if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-                           reinterpret_cast<LPCWSTR>(localFunction), &owner)) return nullptr;
-    wchar_t ownerPath[32768]{};
-    if (!GetModuleFileNameW(owner, ownerPath, 32768)) return nullptr;
-    const wchar_t* ownerName = wcsrchr(ownerPath, L'\\');
-    ownerName = ownerName ? ownerName + 1 : ownerPath;
-    const uintptr_t functionRva = reinterpret_cast<uintptr_t>(localFunction) -
-                                  reinterpret_cast<uintptr_t>(owner);
-    HANDLE snapshot = CreateToolhelp32Snapshot(
-        TH32CS_SNAPMODULE | TH32CS_SNAPMODULE32, processId);
-    if (snapshot != INVALID_HANDLE_VALUE) {
-        MODULEENTRY32W module{};
-        module.dwSize = sizeof(module);
-        if (Module32FirstW(snapshot, &module)) {
-            do {
-                if (_wcsicmp(module.szModule, ownerName) == 0 && functionRva < module.modBaseSize) {
-                    CloseHandle(snapshot);
-                    return reinterpret_cast<LPTHREAD_START_ROUTINE>(
-                        reinterpret_cast<uintptr_t>(module.modBaseAddr) +
-                        functionRva);
-                }
-            } while (Module32NextW(snapshot, &module));
-        }
-        CloseHandle(snapshot);
-    }
-    // A newly created suspended process can temporarily reject module
-    // snapshots on some Windows builds.  Both processes have the same
-    // architecture share KnownDLL mappings within this boot. In a suspended
-    // process these pages may not exist until the new thread runs the loader;
-    // VirtualQueryEx/ReadProcessMemory here would reject valid fresh processes.
-    // Restrict the fallback to the Windows modules which own LoadLibraryW.
-    return _wcsicmp(ownerName, L"kernel32.dll") == 0 || _wcsicmp(ownerName, L"KernelBase.dll") == 0
-        ? reinterpret_cast<LPTHREAD_START_ROUTINE>(localFunction) : nullptr;
-}
-
-std::wstring GetExecutablePath() {
-    std::vector<wchar_t> buffer(1024);
-    while (buffer.size() <= 32768) {
-        const DWORD length = GetModuleFileNameW(nullptr, buffer.data(),
-                                                (DWORD)buffer.size());
-        if (!length) return L"";
-        if (length < buffer.size() - 1) return std::wstring(buffer.data(), length);
-        buffer.resize(buffer.size() * 2);
-    }
-    return L"";
-}
-
-bool IsRegularFile(const std::wstring& path) {
-    const DWORD attributes = GetFileAttributesW(path.c_str());
-    return attributes != INVALID_FILE_ATTRIBUTES &&
-           !(attributes & FILE_ATTRIBUTE_DIRECTORY);
-}
-
-std::wstring FindEmberGenRoot(const std::wstring& startDirectory) {
-    std::wstring directory = startDirectory;
-    for (int depth = 0; depth < 10; ++depth) {
-        if (IsRegularFile(directory + L"\\EmberGen.exe")) return directory;
-        const std::wstring parent = GetParentDirectory(directory);
-        if (parent.empty() || parent == directory) break;
-        directory = parent;
-    }
-    const std::wstring installed = L"C:\\Program Files\\JangaFX\\EmberGen";
-    return IsRegularFile(installed + L"\\EmberGen.exe") ? installed : L"";
 }
 
 } // namespace
@@ -119,17 +36,17 @@ int APIENTRY wWinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE,
     }
 #endif
     // --- Locate files -------------------------------------------------------
-    const std::wstring ownPath = GetExecutablePath();
-    const std::wstring pluginDir = GetParentDirectory(ownPath);
+    const std::wstring ownPath = JangaFXLauncher::executablePath();
+    const std::wstring pluginDir = JangaFXLauncher::parentDirectory(ownPath);
     const std::wstring dllPath   = pluginDir + L"\\EmberGenChineseHook.dll";
 
     // Find EmberGen's root by walking up from the launcher's own folder until
     // EmberGen.exe is found.  The launcher is no longer tied to data\plugin\,
     // so it can live anywhere (and no longer creates a plugin-menu entry).
-    const std::wstring embergenRoot = FindEmberGenRoot(pluginDir);
+    const std::wstring embergenRoot = JangaFXLauncher::findProductRoot(pluginDir, L"EmberGen");
     const std::wstring exePath = embergenRoot + L"\\EmberGen.exe";
 
-    if (embergenRoot.empty() || !IsRegularFile(dllPath)) {
+    if (embergenRoot.empty() || !JangaFXLauncher::isRegularFile(dllPath)) {
         ShowLauncherError(L"找不到 EmberGen 或汉化 DLL，请重新安装汉化插件。");
         return 1;
     }
@@ -176,7 +93,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE,
         WriteProcessMemory(processInfo.hProcess, remoteDllPath, dllPath.c_str(),
                            dllPathBytes, &written) && written == dllPathBytes;
 
-    const auto loadLibrary = ResolveLoadLibraryEntryPoint(processInfo.dwProcessId);
+    const auto loadLibrary = JangaFXLauncher::resolveLoadLibraryEntryPoint(processInfo.dwProcessId);
     HANDLE remoteThread = nullptr;
     if (dllPathWritten && loadLibrary) {
         remoteThread = CreateRemoteThread(processInfo.hProcess, nullptr, 0,

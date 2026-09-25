@@ -1,37 +1,5 @@
-#define WIN32_LEAN_AND_MEAN
-#include <windows.h>
-#include <tlhelp32.h>
+#include "../runtime/launcher_support.h"
 #include <cstdio>
-#include <string>
-#include <vector>
-
-using RemoteEntry = LPTHREAD_START_ROUTINE;
-RemoteEntry remoteLoadLibrary(DWORD pid) {
-    HMODULE kernel = GetModuleHandleW(L"kernel32.dll");
-    FARPROC function = GetProcAddress(kernel, "LoadLibraryW");
-    HMODULE owner = nullptr;
-    if (!function || !GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
-        GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, reinterpret_cast<LPCWSTR>(function), &owner)) return nullptr;
-    wchar_t path[MAX_PATH]{};
-    GetModuleFileNameW(owner, path, MAX_PATH);
-    const wchar_t* name = wcsrchr(path, L'\\');
-    name = name ? name + 1 : path;
-    const uintptr_t rva = reinterpret_cast<uintptr_t>(function) - reinterpret_cast<uintptr_t>(owner);
-    HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPMODULE | TH32CS_SNAPMODULE32, pid);
-    if (snapshot != INVALID_HANDLE_VALUE) {
-        MODULEENTRY32W module{};
-        module.dwSize = sizeof(module);
-        if (Module32FirstW(snapshot, &module)) do {
-            if (_wcsicmp(module.szModule, name) == 0 && rva < module.modBaseSize) {
-                const auto result = reinterpret_cast<RemoteEntry>(reinterpret_cast<uintptr_t>(module.modBaseAddr) + rva);
-                CloseHandle(snapshot);
-                return result;
-            }
-        } while (Module32NextW(snapshot, &module));
-        CloseHandle(snapshot);
-    }
-    return reinterpret_cast<RemoteEntry>(function);
-}
 
 int wmain(int argc, wchar_t** argv) {
     if (argc != 3) return 2;
@@ -53,7 +21,7 @@ int wmain(int argc, wchar_t** argv) {
     void* remote = VirtualAllocEx(process.hProcess, nullptr, bytes, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
     SIZE_T written = 0;
     HANDLE thread = nullptr;
-    const auto loader = remoteLoadLibrary(process.dwProcessId);
+    const auto loader = JangaFXLauncher::resolveLoadLibraryEntryPoint(process.dwProcessId);
     if (ready && failed && remote && loader &&
         WriteProcessMemory(process.hProcess, remote, dll.c_str(), bytes, &written) && written == bytes)
         thread = CreateRemoteThread(process.hProcess, nullptr, 0, loader, remote, 0, nullptr);

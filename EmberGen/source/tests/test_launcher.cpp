@@ -12,7 +12,7 @@ void testHookStartup(const wchar_t* dll, const wchar_t* logsRoot, bool lazy, boo
     // project, simulation or existing user process is touched by this test.
     const std::wstring host = L"C:\\Program Files\\JangaFX\\EmberGen\\EmberGen.exe";
     std::wstring command = L"\"" + host + L"\"";
-    const std::wstring directory = GetParentDirectory(host);
+    const std::wstring directory = JangaFXLauncher::parentDirectory(host);
     assert(SetEnvironmentVariableW(L"LOCALAPPDATA", logsRoot));
     assert(SetEnvironmentVariableW(L"EMBERGEN_CHINESE_DIAGNOSTICS", L"0"));
     assert(SetEnvironmentVariableW(L"EMBERGEN_CHINESE_PROFILE", profiling ? L"1" : L"0"));
@@ -31,7 +31,7 @@ void testHookStartup(const wchar_t* dll, const wchar_t* logsRoot, bool lazy, boo
     void* argument = VirtualAllocEx(child.hProcess, nullptr, size, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
     SIZE_T written = 0;
     const bool copied = argument && WriteProcessMemory(child.hProcess, argument, dll, size, &written) && written == size;
-    const auto entry = ResolveLoadLibraryEntryPoint(child.dwProcessId);
+    const auto entry = JangaFXLauncher::resolveLoadLibraryEntryPoint(child.dwProcessId);
     HANDLE thread = copied && entry && ready && failed ? CreateRemoteThread(child.hProcess, nullptr, 0, entry, argument, 0, nullptr) : nullptr;
     DWORD result = 0;
     const bool loaded = thread && WaitForSingleObject(thread, 10000) == WAIT_OBJECT_0 && GetExitCodeThread(thread, &result) && result;
@@ -62,14 +62,14 @@ void testHookStartup(const wchar_t* dll, const wchar_t* logsRoot, bool lazy, boo
 }
 
 int wmain(int argc, wchar_t** argv) {
-    const auto exe = GetExecutablePath();
+    const auto exe = JangaFXLauncher::executablePath();
     std::wstring command = L"\"" + exe + L"\"";
     STARTUPINFOW startup{};
     startup.cb = sizeof(startup);
     PROCESS_INFORMATION child{};
     assert(CreateProcessW(exe.c_str(), command.data(), nullptr, nullptr, FALSE,
                           CREATE_SUSPENDED | CREATE_NO_WINDOW, nullptr, nullptr, &startup, &child));
-    const auto entry = ResolveLoadLibraryEntryPoint(child.dwProcessId);
+    const auto entry = JangaFXLauncher::resolveLoadLibraryEntryPoint(child.dwProcessId);
     constexpr wchar_t module[] = L"kernel32.dll";
     void* argument = VirtualAllocEx(child.hProcess, nullptr, sizeof(module), MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
     SIZE_T written = 0;
@@ -77,7 +77,7 @@ int wmain(int argc, wchar_t** argv) {
     HANDLE thread = entry && copied ? CreateRemoteThread(child.hProcess, nullptr, 0, entry, argument, 0, nullptr) : nullptr;
     DWORD result = 0;
     const bool loaded = thread && WaitForSingleObject(thread, 10000) == WAIT_OBJECT_0 && GetExitCodeThread(thread, &result) && result;
-    const bool resolvedAfter = loaded && ResolveLoadLibraryEntryPoint(child.dwProcessId) == entry;
+    const bool resolvedAfter = loaded && JangaFXLauncher::resolveLoadLibraryEntryPoint(child.dwProcessId) == entry;
     // Only this test's suspended child is terminated; its main function never runs.
     TerminateProcess(child.hProcess, 0);
     WaitForSingleObject(child.hProcess, 5000);
