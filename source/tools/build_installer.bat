@@ -1,0 +1,20 @@
+@echo off
+setlocal
+for %%I in ("%~dp0..\..") do set "ROOT=%%~fI"
+if /I "%~1"=="--package-only" goto support
+call "%~dp0build_runtime.bat" --runtime-only
+if errorlevel 1 exit /b 1
+:support
+call "C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Auxiliary\Build\vcvars64.bat" >nul
+if errorlevel 1 exit /b 1
+if not exist "%ROOT%\build\inno" mkdir "%ROOT%\build\inno"
+cl /nologo /O2 /W4 /WX /MT /LD /EHsc /std:c++17 /utf-8 /external:env:INCLUDE /external:W0 ^
+ "%ROOT%\source\installer\installer_support.cpp" /Fo"%ROOT%\build\inno\support.obj" /Fe:"%ROOT%\build\inno\support.dll" ^
+ /link /IMPLIB:"%ROOT%\build\inno\support.lib" 
+if errorlevel 1 exit /b 1
+if defined EMBERGEN_BUILD_OUT (
+  python "%ROOT%\source\installer\package_installer.py" --runtime-dir "%EMBERGEN_BUILD_OUT%"
+) else (
+  python "%ROOT%\source\installer\package_installer.py"
+)
+exit /b %errorlevel%

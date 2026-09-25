@@ -1,0 +1,24 @@
+{
+  "id": "embergen-ui-preview",
+  "language": "zh-CN",
+  "translations": {
+    " Home": " 首页", "Home": "首页", " Learn": " 学习", " Forum": " 论坛",
+    " License Manager": " 许可证管理", " My Projects": " 我的工程", " Presets": " 预设",
+    "New Project": "新建工程", "Open Project": "打开工程", "Return to Project": "返回工程",
+    "Start From": "从模板开始", "What's New": "更新内容", "Login": "登录", "User": "用户",
+    "Default Explosion": "默认爆炸", "Default Fire": "默认火焰", "Default Smoke": "默认烟雾",
+    "File": "文件", "Edit": "编辑", "View": "视图", "Help": "帮助", "Preferences": "首选项",
+    "Project Settings": "工程设置", "Save": "保存", "Save As": "另存为", "Save Project": "保存工程",
+    "Save Project As": "工程另存为", "Cancel": "取消", "Close": "关闭", "Apply": "应用",
+    "Reset": "重置", "Delete": "删除", "Duplicate": "复制", "Undo": "撤销", "Redo": "重做",
+    "Simulation": "模拟", "Simulator": "模拟器", "Viewport": "视口", "Timeline": "时间轴",
+    "Node Graph": "节点图", "Export": "导出", "Import": "导入", "Presets": "预设",
+    "Density": "密度", "Temperature": "温度", "Fuel": "燃料", "Smoke": "烟雾", "Fire": "火焰",
+    "Velocity": "速度", "Pressure": "压力", "Vorticity": "涡量", "Turbulence": "湍流",
+    "Buoyancy": "浮力", "Dissipation": "消散", "Emitter": "发射器",
+    "Particles": "粒子", "Force": "力", "Noise": "噪声", "Shape": "形状", "Mesh": "网格",
+    "Position": "位置", "Rotation": "旋转", "Scale": "缩放", "Resolution": "分辨率",
+    "Lighting": "光照", "Render": "渲染", "Camera": "摄像机", "Color": "颜色",
+    "Opacity": "不透明度", "Exposure": "曝光", "Bloom": "泛光", "Motion Blur": "运动模糊"
+  }
+}
