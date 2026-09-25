@@ -1,0 +1,10 @@
+{
+  "id": "liquigen-exact-cross-product-ui",
+  "language": "zh-CN",
+  "translations": {
+    "Bits": "位数",
+    "Color space": "色彩空间",
+    "Levels": "色阶",
+    "Zoom In/Out": "放大/缩小"
+  }
+}

@@ -13,6 +13,8 @@ python "%ROOT%tools\promote_help_carryover.py"
 if errorlevel 1 exit /b 1
 python "%ROOT%tools\promote_cross_product_manual.py"
 if errorlevel 1 exit /b 1
+python "%ROOT%tools\promote_cross_product_ui.py"
+if errorlevel 1 exit /b 1
 call "%ROOT%shared\build_runtime.bat"
 if errorlevel 1 exit /b 1
 python "%ROOT%tools\stage_sibling_runtime.py"
