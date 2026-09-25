@@ -5,6 +5,8 @@
     "Bits": "位数",
     "Color space": "色彩空间",
     "Levels": "色阶",
+    "Normalize": "归一化",
+    "Remap range": "重映射范围",
     "Zoom In/Out": "放大/缩小"
   }
 }
