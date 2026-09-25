@@ -374,10 +374,10 @@ DWORD WINAPI worker(void*) noexcept {
         EmberGenProfile::glyphBuildAvailable = buildProfileInstalled;
 #endif
         compatibilityLog.flush();
-        startup.code = 0;
         HMODULE pinned = nullptr;
-        GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_PIN,
-                          reinterpret_cast<LPCWSTR>(self), &pinned);
+        if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_PIN,
+                                reinterpret_cast<LPCWSTR>(self), &pinned)) return fail(10);
+        startup.code = 0;
         startup.publish(); // Publish before optional, bounded diagnostics keep the worker alive.
         compatibilityLog.close();
         EmberGenProfile::record(logs, EmberGenChineseMenu::enabled);
@@ -417,7 +417,8 @@ BOOL WINAPI DllMain(HINSTANCE instance, DWORD reason, LPVOID) {
         self = instance;
         DisableThreadLibraryCalls(instance);
         HANDLE thread = CreateThread(nullptr, 0, worker, nullptr, 0, nullptr);
-        if (thread) CloseHandle(thread);
+        if (!thread) return FALSE;
+        CloseHandle(thread);
     }
     return TRUE;
 }

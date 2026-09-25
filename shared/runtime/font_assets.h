@@ -11,15 +11,14 @@ namespace JangaFXFontAssets {
 struct Asset {
     const char* name;
     size_t nameSize;
-    uint64_t originalSize;
     bool bold;
     unsigned expectedCount;
 };
 inline constexpr Asset kFonts[] = {
-    {"Roboto-Medium.ttf", 17, 171656, false, 5},
-    {"Roboto-Bold.ttf", 15, 170348, true, 5},
-    {"RobotoMono-Medium.ttf", 21, 86820, false, 2},
-    {"RobotoMono-Bold.ttf", 19, 87392, true, 1},
+    {"Roboto-Medium.ttf", 17, false, 5},
+    {"Roboto-Bold.ttf", 15, true, 5},
+    {"RobotoMono-Medium.ttf", 21, false, 2},
+    {"RobotoMono-Bold.ttf", 19, true, 1},
 };
 struct Record { unsigned char* fields; const unsigned char* original; uint64_t originalSize; bool bold; };
 
@@ -28,6 +27,28 @@ inline bool inImage(const unsigned char* base, size_t imageSize,
     const uintptr_t start = reinterpret_cast<uintptr_t>(base);
     const uintptr_t address = reinterpret_cast<uintptr_t>(pointer);
     return address >= start && address - start <= imageSize && length <= imageSize - (address - start);
+}
+
+// Future host builds may embed a different revision of the same named font.
+// Validate its sfnt table directory instead of requiring today's exact length.
+inline bool validSfnt(const unsigned char* bytes, size_t size) noexcept {
+    if (size < 28 || size > 128 * 1024 * 1024) return false;
+    const bool outline = bytes[0] == 0 && bytes[1] == 1 && bytes[2] == 0 && bytes[3] == 0;
+    const bool opentype = std::memcmp(bytes, "OTTO", 4) == 0;
+    if (!outline && !opentype) return false;
+    const size_t tables = (static_cast<size_t>(bytes[4]) << 8) | bytes[5];
+    if (!tables || tables > 256 || 12 + 16 * tables > size) return false;
+    for (size_t i = 0; i < tables; ++i) {
+        const auto* entry = bytes + 12 + 16 * i;
+        const size_t offset = (static_cast<size_t>(entry[8]) << 24) |
+                              (static_cast<size_t>(entry[9]) << 16) |
+                              (static_cast<size_t>(entry[10]) << 8) | entry[11];
+        const size_t length = (static_cast<size_t>(entry[12]) << 24) |
+                              (static_cast<size_t>(entry[13]) << 16) |
+                              (static_cast<size_t>(entry[14]) << 8) | entry[15];
+        if (offset > size || length > size - offset) return false;
+    }
+    return true;
 }
 
 inline bool locate(unsigned char* base, size_t imageSize, std::vector<Record>& records) {
@@ -62,13 +83,13 @@ inline bool locate(unsigned char* base, size_t imageSize, std::vector<Record>& r
             std::memcpy(&sourceSize, fields + 24, 8);
             for (size_t font = 0; font < counts.size(); ++font) {
                 const auto& expected = kFonts[font];
-                if (nameSize != expected.nameSize || sourceSize != expected.originalSize ||
+                if (nameSize != expected.nameSize || sourceSize > 128 * 1024 * 1024 ||
                     !inImage(base, imageSize, reinterpret_cast<const unsigned char*>(name), nameSize) ||
                     !inImage(base, imageSize, source, static_cast<size_t>(sourceSize)) ||
                     std::memcmp(name, expected.name, nameSize) != 0) continue;
-                if (source[0] != 0 || source[1] != 1 || source[2] != 0 || source[3] != 0)
+                if (!validSfnt(source, static_cast<size_t>(sourceSize)))
                     return false;
-                ++counts[font];
+                if (++counts[font] > expected.expectedCount) return false;
                 records.push_back({fields + 16, source, sourceSize, expected.bold});
             }
         }

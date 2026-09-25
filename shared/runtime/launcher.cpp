@@ -123,11 +123,12 @@ int APIENTRY wWinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE,
         wchar_t detail[640] = {};
         swprintf_s(detail,
             L"汉化加载失败，已取消本次软件启动。原程序文件未修改。\n"
-            L"请确认当前软件版本与汉化补丁兼容。\n\n"
+            L"请确认当前软件版本与汉化补丁兼容。\n"
+            L"诊断日志：%%LOCALAPPDATA%%\\JangaFXChinese\\%s\\logs。\n\n"
             L"诊断：进程=%lu，事件=%s，内存=%s，写入=%s，"
             L"远程地址=%s，远程线程=%s，"
             L"远程等待=0x%08lX，加载结果=0x%08lX，Hook 等待=0x%08lX。",
-            processInfo.dwProcessId, readyEvent && failedEvent ? L"成功" : L"失败",
+            product.c_str(), processInfo.dwProcessId, readyEvent && failedEvent ? L"成功" : L"失败",
             remoteDllPath ? L"成功" : L"失败",
             dllPathWritten ? L"成功" : L"失败",
             loadLibrary ? L"成功" : L"失败",

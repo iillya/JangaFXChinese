@@ -1,5 +1,9 @@
 #include "../runtime/launcher_support.h"
+#include <cassert>
 #include <cstdio>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
 
 int wmain(int argc, wchar_t** argv) {
     if (argc != 3) return 2;
@@ -36,6 +40,19 @@ int wmain(int argc, wchar_t** argv) {
                 process.dwProcessId, threadWait, loadCode, eventWait);
     TerminateProcess(process.hProcess, 0);
     WaitForSingleObject(process.hProcess, 5000);
+    if (eventWait == WAIT_OBJECT_0) {
+        wchar_t localAppData[32768]{};
+        assert(GetEnvironmentVariableW(L"LOCALAPPDATA", localAppData, 32768) > 0);
+        const auto product = std::filesystem::path(exe).stem().wstring();
+        const auto report = std::filesystem::path(localAppData) / L"JangaFXChinese" / product /
+            L"logs" / (L"compatibility-" + std::to_wstring(process.dwProcessId) + L".txt");
+        std::ifstream file(report);
+        const std::string summary((std::istreambuf_iterator<char>(file)), {});
+        for (const char* expected : {"ready=1", "valid_image=1", "text_matches=1",
+                                     "font_records=13", "fonts_patched=1",
+                                     "translations_loaded=1", "detour_status=0", "module_pinned=1"})
+            assert(summary.find(expected) != std::string::npos);
+    }
     if (thread) CloseHandle(thread);
     if (ready) CloseHandle(ready);
     if (failed) CloseHandle(failed);

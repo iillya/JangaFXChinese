@@ -13,6 +13,31 @@ int main(int argc, char** argv) {
         std::vector<JangaFXFontAssets::Record> records;
         assert(JangaFXFontAssets::locate(base, nt->OptionalHeader.SizeOfImage, records));
         assert(records.size() == 13);
+        // A host update may embed a revised font with a different byte length.
+        // Keep the descriptor/name/count checks, but accept a valid sfnt.
+        const auto first = records.front();
+        assert(JangaFXFontAssets::inImage(base, nt->OptionalHeader.SizeOfImage,
+                                         first.original, static_cast<size_t>(first.originalSize + 1)));
+        const uint64_t changedSize = first.originalSize + 1;
+        DWORD previous = 0, restored = 0;
+        assert(VirtualProtect(first.fields, 16, PAGE_READWRITE, &previous));
+        std::memcpy(first.fields + 8, &changedSize, 8);
+        assert(VirtualProtect(first.fields, 16, previous, &restored));
+        std::vector<JangaFXFontAssets::Record> revised;
+        assert(JangaFXFontAssets::locate(base, nt->OptionalHeader.SizeOfImage, revised));
+        assert(revised.size() == 13);
+        assert(VirtualProtect(first.fields, 16, PAGE_READWRITE, &previous));
+        std::memcpy(first.fields + 8, &first.originalSize, 8);
+        assert(VirtualProtect(first.fields, 16, previous, &restored));
+        std::vector<unsigned char> invalid(first.original, first.original + first.originalSize);
+        invalid[0] = 'X';
+        assert(!JangaFXFontAssets::validSfnt(invalid.data(), invalid.size()));
+        invalid[0] = 0;
+        invalid[12 + 8] = 0xff;
+        invalid[12 + 9] = 0xff;
+        invalid[12 + 10] = 0xff;
+        invalid[12 + 11] = 0xff;
+        assert(!JangaFXFontAssets::validSfnt(invalid.data(), invalid.size()));
         const std::vector<char> regular{'r', 'e', 'g'}, bold{'b', 'o', 'l', 'd'};
         assert(JangaFXFontAssets::replace(records, regular, bold));
         for (const auto& record : records) {
