@@ -13,7 +13,6 @@
 #include <TlHelp32.h>
 #include <string>
 #include <vector>
-#include <cstring>
 #include <cstdint>
 
 
@@ -123,10 +122,10 @@ int APIENTRY wWinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE,
     }
 
     // Prefer a host beside/above the launcher; otherwise use the standard install.
-    const std::wstring embergenRoot = FindProductRoot(pluginDir, product);
-    const std::wstring exePath = embergenRoot + L"\\" + product + L".exe";
+    const std::wstring productRoot = FindProductRoot(pluginDir, product);
+    const std::wstring exePath = productRoot + L"\\" + product + L".exe";
 
-    if (embergenRoot.empty() || !IsRegularFile(dllPath)) {
+    if (productRoot.empty() || !IsRegularFile(dllPath)) {
         ShowLauncherError(L"找不到软件或汉化 DLL，请重新安装汉化插件。");
         return 1;
     }
@@ -149,7 +148,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE,
 
     if (!CreateProcessW(exePath.c_str(), mutableCommandLine.data(),
                         nullptr, nullptr, FALSE,
-                        CREATE_SUSPENDED, nullptr, embergenRoot.c_str(),
+                        CREATE_SUSPENDED, nullptr, productRoot.c_str(),
                         &startupInfo, &processInfo)) {
         ShowLauncherError(L"无法启动软件。");
         return 2;

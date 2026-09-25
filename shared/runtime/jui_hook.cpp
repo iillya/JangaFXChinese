@@ -2,8 +2,8 @@
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
 #include <windows.h>
+#include <psapi.h>
 #include <algorithm>
-#include <atomic>
 #include <cstring>
 #include <filesystem>
 #include <fstream>
@@ -22,6 +22,12 @@
 #include "../../EmberGen/source/text/display_templates.h"
 #include "../../EmberGen/source/text/render_cache.h"
 #include "../../EmberGen/source/third_party/detours/detours.h"
+
+#ifdef JANGAFX_DIAGNOSTIC_CAPTURE
+extern "C" __declspec(dllexport) const char* JangaFXChineseDiagnosticHook() {
+    return "diagnostic";
+}
+#endif
 
 namespace {
 HMODULE self = nullptr;
@@ -84,8 +90,13 @@ void hookConvert(void* font, const NativeString* source, unsigned flags, void* c
 }
 
 std::vector<char> readFont(const std::filesystem::path& path) {
-    std::ifstream stream(path, std::ios::binary);
-    return {std::istreambuf_iterator<char>(stream), std::istreambuf_iterator<char>()};
+    std::ifstream stream(path, std::ios::binary | std::ios::ate);
+    const std::streamoff size = stream.tellg();
+    if (!stream || size <= 0 || size > 128 * 1024 * 1024) return {};
+    std::vector<char> data(static_cast<size_t>(size));
+    stream.seekg(0);
+    if (!stream.read(data.data(), size)) return {};
+    return data;
 }
 
 bool loadTranslations(const std::filesystem::path& folder) {
@@ -109,9 +120,10 @@ bool loadTranslations(const std::filesystem::path& folder) {
     }
     dictionary = std::move(loaded.translations);
     std::vector<std::pair<std::string, std::string>> dynamic;
-    dynamic.reserve(dictionary.size() + loaded.templates.size());
+    dynamic.reserve(loaded.templates.size());
     for (const auto& item : dictionary)
-        if (loaded.templates.find(item.first) == loaded.templates.end()) dynamic.push_back(item);
+        if (item.first.find('%') != std::string::npos &&
+            loaded.templates.find(item.first) == loaded.templates.end()) dynamic.push_back(item);
     for (const auto& item : loaded.templates) dynamic.push_back(item);
     std::sort(dynamic.begin(), dynamic.end());
     for (const auto& item : dynamic) templates.add(item.first, item.second);
@@ -139,6 +151,8 @@ const unsigned char* findConvert(unsigned char* image, size_t imageSize,
         dos->e_lfanew < 0 || static_cast<size_t>(dos->e_lfanew) > imageSize - sizeof(IMAGE_NT_HEADERS64)) return nullptr;
     const auto nt = reinterpret_cast<const IMAGE_NT_HEADERS64*>(image + dos->e_lfanew);
     if (nt->Signature != IMAGE_NT_SIGNATURE || nt->FileHeader.Machine != IMAGE_FILE_MACHINE_AMD64 ||
+        nt->OptionalHeader.Magic != IMAGE_NT_OPTIONAL_HDR64_MAGIC ||
+        nt->FileHeader.SizeOfOptionalHeader != sizeof(IMAGE_OPTIONAL_HEADER64) ||
         nt->OptionalHeader.SizeOfImage != imageSize) return nullptr;
     const auto sections = IMAGE_FIRST_SECTION(nt);
     if (!JangaFXFontAssets::inImage(image, imageSize, reinterpret_cast<const unsigned char*>(sections),
@@ -193,11 +207,13 @@ DWORD WINAPI worker(void*) {
             regularFont = readFont(fontFolder / L"msyh.ttc");
             boldFont = readFont(fontFolder / L"msyhbd.ttc");
             if (loadTranslations(folder) && !regularFont.empty() && !boldFont.empty()) {
-                auto* image = reinterpret_cast<unsigned char*>(GetModuleHandleW(nullptr));
-                const auto dos = reinterpret_cast<const IMAGE_DOS_HEADER*>(image);
-                const auto nt = reinterpret_cast<const IMAGE_NT_HEADERS64*>(image + dos->e_lfanew);
-                const size_t imageSize = nt->OptionalHeader.SizeOfImage;
-                const auto address = findConvert(image, imageSize, *profile);
+                HMODULE module = GetModuleHandleW(nullptr);
+                MODULEINFO moduleInfo{};
+                const bool imageAvailable = module &&
+                    K32GetModuleInformation(GetCurrentProcess(), module, &moduleInfo, sizeof(moduleInfo));
+                auto* image = reinterpret_cast<unsigned char*>(module);
+                const size_t imageSize = imageAvailable ? moduleInfo.SizeOfImage : 0;
+                const auto address = imageAvailable ? findConvert(image, imageSize, *profile) : nullptr;
                 std::vector<JangaFXFontAssets::Record> fonts;
                 if (address && JangaFXFontAssets::locate(image, imageSize, fonts) &&
                     JangaFXFontAssets::replace(fonts, regularFont, boldFont)) {

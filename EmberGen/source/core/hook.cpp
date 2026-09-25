@@ -2,6 +2,7 @@
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
 #include <windows.h>
+#include <psapi.h>
 #include "../compatibility/hook_resolver.h"
 #include "../compatibility/lazy_glyph.h"
 #include <intrin.h>
@@ -205,7 +206,7 @@ void hookConvert(void* font, const OdinString* text, void* context) {
                 } else translationCache.remember(source, nullptr, nullptr);
             }
         } catch (...) { /* Allocation failure must leave the original display intact. */ }
-        if (translated) {
+        if (translated && !display.empty()) {
             const OdinString replacement{display.data(), static_cast<intptr_t>(display.size())};
             EmberGenChinese::ScopedFlag guard(translating);
             { EmberGenProfile::Scope profile(EmberGenProfile::ChineseConvert); original(font, &replacement, context); }
@@ -246,12 +247,14 @@ DWORD WINAPI worker(void*) noexcept {
         diagnosticsEnabled = !logs.empty() && EmberGenProfile::captureAllowed() &&
             EmberGenChinese::environmentEnabled(L"EMBERGEN_CHINESE_DIAGNOSTICS");
         capturing.store(diagnosticsEnabled);
-        const auto image = reinterpret_cast<const unsigned char*>(GetModuleHandleW(nullptr));
-        const auto dos = reinterpret_cast<const IMAGE_DOS_HEADER*>(image);
-        const auto nt = reinterpret_cast<const IMAGE_NT_HEADERS64*>(image + dos->e_lfanew);
+        HMODULE module = GetModuleHandleW(nullptr);
+        MODULEINFO moduleInfo{};
+        if (!module || !K32GetModuleInformation(GetCurrentProcess(), module,
+                                                &moduleInfo, sizeof(moduleInfo))) return fail(1);
+        const auto image = reinterpret_cast<const unsigned char*>(module);
         std::ofstream compatibilityLog;
         if (!logs.empty()) compatibilityLog.open(EmberGenChinese::processLogPath(logs, L"compatibility"));
-        const auto resolved = EmberGenCompatibility::scan(image, nt->OptionalHeader.SizeOfImage, compatibilityLog);
+        const auto resolved = EmberGenCompatibility::scan(image, moduleInfo.SizeOfImage, compatibilityLog);
         // The native 95-character prefill repeats at every zoom size. Real
         // captures with the CJK replacement showed a large increase in cold
         // glyph work. Generate only requested characters; retain explicit 0
@@ -260,12 +263,12 @@ DWORD WINAPI worker(void*) noexcept {
         const bool lazyRequested = !(GetEnvironmentVariableW(L"EMBERGEN_CHINESE_LAZY_GLYPHS", lazySetting, 8) == 1 &&
                                      lazySetting[0] == L'0');
         const auto lazyGlyph = lazyRequested ?
-            EmberGenCompatibility::resolveLazyGlyph(image, nt->OptionalHeader.SizeOfImage, resolved[1]) :
+            EmberGenCompatibility::resolveLazyGlyph(image, moduleInfo.SizeOfImage, resolved[1]) :
             EmberGenCompatibility::LazyGlyph{};
 #ifdef EMBERGEN_PROFILE_BUILD
         const auto glyphBuildAddress = EmberGenProfile::enabled ? EmberGenCompatibility::resolveGlyphBuild(
-            image, nt->OptionalHeader.SizeOfImage,
-            EmberGenCompatibility::resolveLazyGlyph(image, nt->OptionalHeader.SizeOfImage, resolved[1])) : nullptr;
+            image, moduleInfo.SizeOfImage,
+            EmberGenCompatibility::resolveLazyGlyph(image, moduleInfo.SizeOfImage, resolved[1])) : nullptr;
 #endif
         if (!resolved[0] || !resolved[1]) {
             compatibilityLog << "core unavailable; no hooks installed\n";
@@ -315,9 +318,10 @@ DWORD WINAPI worker(void*) noexcept {
             dictionary = std::move(loaded.translations);
             // Exact translations can also contain reviewed dynamic placeholders.
             std::vector<std::pair<std::string, std::string>> ordered;
-            ordered.reserve(dictionary.size() + loaded.templates.size());
+            ordered.reserve(loaded.templates.size());
             for (const auto& item : dictionary)
-                if (loaded.templates.find(item.first) == loaded.templates.end()) ordered.push_back(item);
+                if (item.first.find('%') != std::string::npos &&
+                    loaded.templates.find(item.first) == loaded.templates.end()) ordered.push_back(item);
             for (const auto& item : loaded.templates) ordered.push_back(item);
             std::sort(ordered.begin(), ordered.end());
             for (const auto& item : ordered) displayTemplates.add(item.first, item.second);

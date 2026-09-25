@@ -1,7 +1,7 @@
 // ============================================================================
 //  EmberGen Chinese Localizer - Launcher
 // ============================================================================
-//  EmberGen itself does not support runtime injection, so this launcher:
+//  The display hook loads through this independent launcher:
 //    1. starts EmberGen.exe in a suspended state
 //    2. injects EmberGenChineseHook.dll via a remote LoadLibraryW thread
 //    3. waits for the DLL to signal that hooks were installed
@@ -13,7 +13,6 @@
 #include <TlHelp32.h>
 #include <string>
 #include <vector>
-#include <cstring>
 #include <cstdint>
 #include "frame_capture_launcher.h"
 
