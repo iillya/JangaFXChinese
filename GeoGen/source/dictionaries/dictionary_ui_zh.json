@@ -928,6 +928,12 @@
     "Automatically show the Console when there is an error": "发生错误时自动显示控制台",
     "Open in Editor…": "在编辑器中打开……",
     "Open…": "打开……",
-    "Save…": "保存……"
+    "Save…": "保存……",
+    "Export Default: Normal & Height": "默认导出：法线与高度",
+    "Export Default: Color": "默认导出：颜色",
+    "Export: Normal & Height": "导出：法线与高度",
+    "Export: MinMax": "导出：最小值和最大值",
+    "Failed to export node \"%v\": %v": "导出节点“%v”失败：%v",
+    "No matching Send node": "没有匹配的发送节点"
   }
 }

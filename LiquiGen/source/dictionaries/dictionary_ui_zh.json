@@ -516,6 +516,26 @@
     "Simple sky": "简易天空",
     "Composite": "合成",
     "Range X": "X 范围",
-    "Range Y": "Y 范围"
+    "Range Y": "Y 范围",
+    "Atmospheric Multiscattering": "大气多次散射",
+    "Could not load preset '%s'": "无法加载预设“%s”",
+    "The preset could not be loaded; the file may be corrupt.": "无法加载预设；文件可能已损坏。",
+    "The preset could not be saved.": "无法保存预设。",
+    "This will permanently delete the node preset; are you sure you want to continue?": "这将永久删除节点预设，确定要继续吗？",
+    "Once the preset is deleted it cannot be recovered": "预设删除后无法恢复",
+    "There are no saved presets for this node. Click the $b{+} button to create a preset.": "此节点没有已保存的预设。点击 $b{+} 按钮创建预设。",
+    "The preset must contain one or more valid characters.": "预设名称至少需要包含一个有效字符。",
+    "The name contains one or more invalid characters.": "名称包含无效字符。",
+    "The name %q already exists.": "名称 %q 已存在。",
+    "A preset named %q already exists.": "名为 %q 的预设已存在。",
+    "Are you sure you want to overwrite the existing preset?": "确定要覆盖现有预设吗？",
+    "Create a \"Export: Image\" node and attach a \"Scene\" to its inputs.": "创建“导出：图像”节点，并将“场景”连接到其输入端。",
+    "Attach a \"Scene\" to the \"Export: Image\" node.": "将“场景”连接到“导出：图像”节点。",
+    " A Render node must be connected to the Export: Image node.": "必须将“渲染”节点连接到“导出：图像”节点。",
+    " A Scene node must be connected to the Render node.": "必须将“场景”节点连接到“渲染”节点。",
+    " To export, a camera must be added to the scene.": "导出前必须向场景添加摄像机。",
+    "%v incomplete files from export": "导出产生 %v 个不完整文件",
+    " EXR will export the full depth range.": "EXR 将导出完整的深度范围。",
+    "Failed to export node \"%v\": %v": "导出节点“%v”失败：%v"
   }
 }

@@ -1276,6 +1276,18 @@
     "Could not send trial request": "无法发送试用申请",
     "Starting trial failed: %v": "开始试用失败：%v",
     "Trial started successfully": "试用已成功开始",
-    "Activated!": "已激活！"
+    "Activated!": "已激活！",
+    "Could not load preset '%s'": "无法加载预设“%s”",
+    "The preset could not be loaded; the file may be corrupt.": "无法加载预设；文件可能已损坏。",
+    "The preset could not be saved.": "无法保存预设。",
+    "This will permanently delete the node preset; are you sure you want to continue?": "这将永久删除节点预设，确定要继续吗？",
+    "Once the preset is deleted it cannot be recovered": "预设删除后无法恢复",
+    "There are no saved presets for this node. Click the $b{+} button to create a preset.": "此节点没有已保存的预设。点击 $b{+} 按钮创建预设。",
+    "The preset must contain one or more valid characters.": "预设名称至少需要包含一个有效字符。",
+    "A preset named %q already exists.": "名为 %q 的预设已存在。",
+    "Are you sure you want to overwrite the existing preset?": "确定要覆盖现有预设吗？",
+    "This is a quick access list of the parameters on this node which are favorited. This node currently has no favorited parameters.": "这里列出此节点中已收藏的参数。当前节点没有已收藏的参数。",
+    "node disappeared before export": "导出前节点已消失",
+    "could not process export": "无法处理导出"
   }
 }
