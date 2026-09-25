@@ -14,12 +14,14 @@ def main():
         translations.mkdir(parents=True, exist_ok=True)
         for name in ('JangaFXChineseHook.dll', f'{product}ChineseLauncher.exe'):
             shutil.copy2(SOURCE / name, destination / name)
-        for path in (COMMON / 'dictionary_common_zh.json',
-                     COMMON / 'dictionary_carryover_zh.json',
-                     COMMON / 'dictionary_dynamic_zh.json',
-                     ROOT / product / 'source/dictionaries/dictionary_product_zh.json'):
-            shutil.copy2(path, translations / path.name)
-        for path in (ROOT / product / 'source/dictionaries').glob('dictionary_ui_zh.json'):
+        sources = list(COMMON.glob('dictionary_*_zh.json')) + list(
+            (ROOT / product / 'source/dictionaries').glob('dictionary_*_zh.json'))
+        names = [path.name.casefold() for path in sources]
+        if len(names) != len(set(names)):
+            raise ValueError(f'{product}: duplicate dictionary filenames')
+        for path in translations.glob('*_zh.json'):
+            path.unlink()  # Only this product's generated staging directory.
+        for path in sorted(sources):
             shutil.copy2(path, translations / path.name)
         print(product, 'staged', len(list(translations.glob('*_zh.json'))), 'dictionaries')
 
