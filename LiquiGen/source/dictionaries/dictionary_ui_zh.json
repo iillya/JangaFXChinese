@@ -501,6 +501,21 @@
     "Enable this if you're trying to use EmberGen with a graphics tablet or remote desktop. Disables hiding and warping of mouse cursor": "使用绘图板或远程桌面时启用。此选项会禁用鼠标光标的隐藏和位置重置",
     "Relative Asset Paths": "相对资源路径",
     "Whether an asset when selected with the file browser is converted to a path relative to the project or whether it remains an absolute path.": "通过文件浏览器选择资源时，将其路径转换为相对于工程的路径，或保留为绝对路径。",
-    "MIDI port": "MIDI 端口"
+    "MIDI port": "MIDI 端口",
+    "MIDI learn": "MIDI 学习",
+    "MIDI Learn": "MIDI 学习",
+    "MIDI Learn %v": "MIDI 学习 %v",
+    "Failed to find handler": "找不到处理程序",
+    "NEW": "新建",
+    "See All ›": "查看全部 ›",
+    "Import %s Preset": "导入 %s 预设",
+    "Ungrouped": "未分组",
+    "Update": "更新",
+    "Move To...": "移动到……",
+    "Export %s Preset": "导出 %s 预设",
+    "Simple sky": "简易天空",
+    "Composite": "合成",
+    "Range X": "X 范围",
+    "Range Y": "Y 范围"
   }
 }
