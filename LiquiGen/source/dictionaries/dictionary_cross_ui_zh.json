@@ -3,10 +3,26 @@
   "language": "zh-CN",
   "translations": {
     "Bits": "位数",
+    "Color Theme Editor...": "颜色主题编辑器……",
     "Color space": "色彩空间",
+    "Debug Panel...": "调试面板……",
+    "Developer": "开发者",
+    "Device": "设备",
+    "Driver": "驱动程序",
+    "Failed to create subgraph from node selection.": "无法根据选中节点创建子图。",
+    "Go to Sibling": "跳转到同级节点",
     "Levels": "色阶",
+    "Logs...": "日志……",
+    "Measuring Tool...": "测量工具……",
     "Normalize": "归一化",
+    "Odin Inspector...": "Odin 检查器……",
+    "Receive": "接收",
     "Remap range": "重映射范围",
+    "Resource Inspector...": "资源检查器……",
+    "Subgraph Creation Error": "创建子图时出错",
+    "Technique Inspector...": "渲染技术检查器……",
+    "Toggles the thumbnail preview for the node": "切换节点缩略预览",
+    "Trap next pressed widget": "捕获下一次按下的控件",
     "Zoom In/Out": "放大/缩小"
   }
 }
