@@ -1,0 +1,19 @@
+{
+  "id": "jangafx-shared-dynamic-reviewed-ui",
+  "language": "zh-CN",
+  "translations": {
+    " What's New": " 更新内容",
+    "What's New": "更新内容",
+    "Just now": "刚刚",
+    "To view and edit parameters of a node, select a single ": "要查看和编辑节点参数，请在节点图面板中选择一个",
+    "node from the Node Graph panel. ": "节点。 "
+  },
+  "templates": {
+    "%d day ago": "%d 天前",
+    "%d days ago": "%d 天前",
+    "%d hour ago": "%d 小时前",
+    "%d hours ago": "%d 小时前",
+    "%d minute ago": "%d 分钟前",
+    "%d minutes ago": "%d 分钟前"
+  }
+}

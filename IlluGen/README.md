@@ -1,5 +1,7 @@
 # IlluGen 中文显示
 
-本机工程格式：`.illugen`。目前已提取本机程序的静态文本与函数清单，并整理可复用的人工审核译文。
+安装包位于本地 `dist/IlluGenChineseInstaller.exe`。安装时选择包含 `IlluGen.exe` 的目录，之后从“IlluGen 中文版”快捷方式启动。可在安装过程中选择关联 `.illugen` 工程；卸载入口位于 Windows“已安装的应用”。
 
-本产品的词典位于 `source/dictionaries`，三款产品通用词条位于 `../shared/dictionaries`。它们暂未接入运行时。现有 EmberGen Hook 指纹在 IlluGen 中没有匹配项，暂不提供安装包，以免把不兼容的 DLL 注入软件。
+补丁只替换屏幕显示文字与字体，不改动原程序和工程。当前本机版本已验证首页、`advanced noises.illugen` 预设的节点图及纹理节点翻译。仍有未收录的节点参数和提示，词典正在逐批人工补全。软件更新若改变文字函数或字体资源，中文版启动器会停止加载并显示错误，原版入口不受影响。
+
+正式词典在 `source/dictionaries` 和 `../shared/dictionaries`；`carryover.candidate.json` 是未直接加载的参考候选。安装包及可再生成的中间文件分别在 `dist`、`build`。

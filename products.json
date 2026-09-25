@@ -9,18 +9,18 @@
     "host": "C:/Program Files/JangaFX/GeoGen/GeoGen.exe",
     "sha256": "3cef59d724158dba03de2e13f44c15c031e9bbd22111185add5d7dfbbdf7d642",
     "project_extension": ".geogen",
-    "status": "inventory_and_reviewed_carryover"
+    "status": "runtime_verified_partial_dictionary"
   },
   "IlluGen": {
     "host": "C:/Program Files/JangaFX/IlluGen/IlluGen.exe",
     "sha256": "7623721da7b57284193b5ed38966a90921d2da85f176b5654dd5df6927006840",
     "project_extension": ".illugen",
-    "status": "inventory_and_reviewed_carryover"
+    "status": "runtime_verified_partial_dictionary"
   },
   "LiquiGen": {
     "host": "C:/Program Files/JangaFX/LiquiGen/LiquiGen.exe",
     "sha256": "02a00016228a8895f357889fd08c6726ad2ef0cdd27d6d8cf72664945d0c3a9e",
     "project_extension": ".liquigen",
-    "status": "inventory_and_reviewed_carryover"
+    "status": "runtime_verified_partial_dictionary"
   }
 }

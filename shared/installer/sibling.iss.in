@@ -1,0 +1,198 @@
+#define Product "@@PRODUCT@@"
+#define Extension "@@EXTENSION@@"
+#define SourceRoot "@@SOURCE_ROOT@@"
+#define OutputRoot "@@OUTPUT_ROOT@@"
+
+[Setup]
+AppId={#Product}Chinese.Inno
+AppName={#Product} 中文补丁
+AppVersion=1.0.0
+AppPublisher=神说要凑数
+DefaultDirName={autopf}\JangaFX\{#Product}
+AppendDefaultDirName=no
+DisableDirPage=no
+DisableProgramGroupPage=yes
+UninstallFilesDir={app}\ChineseLauncher\.inno
+UninstallDisplayIcon={app}\{#Product}.exe
+OutputDir={#OutputRoot}
+OutputBaseFilename={#Product}ChineseInstaller
+SetupIconFile={#SourceRoot}\source\installer\{#Product}.ico
+SetupArchitecture=x64
+ArchitecturesAllowed=x64os
+ArchitecturesInstallIn64BitMode=x64os
+MinVersion=10.0
+WizardStyle=modern light windows11
+Compression=lzma2
+SolidCompression=yes
+CloseApplications=no
+RestartApplications=no
+ChangesAssociations=yes
+PrivilegesRequired=admin
+PrivilegesRequiredOverridesAllowed=commandline
+
+[Languages]
+Name: "chinesesimp"; MessagesFile: "compiler:Languages\ChineseSimplified.isl"
+
+[LangOptions]
+DialogFontName=Microsoft YaHei UI
+DialogFontSize=10
+
+[Tasks]
+Name: "desktopicon"; Description: "创建桌面快捷方式"
+Name: "startmenuicon"; Description: "创建开始菜单快捷方式"
+Name: "fileassociation"; Description: "关联 {#Extension} 工程，双击通过中文版打开"
+
+[Files]
+Source: "{#SourceRoot}\build\out\{#Product}ChineseLauncher.exe"; DestDir: "{app}\ChineseLauncher"; Flags: ignoreversion
+Source: "{#SourceRoot}\build\out\JangaFXChineseHook.dll"; DestDir: "{app}\ChineseLauncher"; Flags: ignoreversion
+Source: "{#SourceRoot}\build\out\translations\*_zh.json"; DestDir: "{app}\ChineseLauncher\translations"; Flags: ignoreversion
+
+[Icons]
+Name: "{autodesktop}\{#Product} 中文版"; Filename: "{app}\ChineseLauncher\{#Product}ChineseLauncher.exe"; WorkingDir: "{app}"; IconFilename: "{app}\{#Product}.exe"; Tasks: desktopicon
+Name: "{autoprograms}\{#Product} 中文版"; Filename: "{app}\ChineseLauncher\{#Product}ChineseLauncher.exe"; WorkingDir: "{app}"; IconFilename: "{app}\{#Product}.exe"; Tasks: startmenuicon
+
+[UninstallDelete]
+Type: files; Name: "{app}\ChineseLauncher\.inno\install-state.ini"
+
+[Code]
+function InstallRoot: String;
+begin
+  Result := AddBackslash(ExpandConstant('{app}')) + 'ChineseLauncher';
+end;
+
+function StateFile: String;
+begin
+  Result := InstallRoot + '\.inno\install-state.ini';
+end;
+
+function AssociationId: String;
+begin
+  Result := '{#Product}Chinese.Project';
+end;
+
+function AssociationRoot: Integer;
+begin
+  if IsAdminInstallMode then Result := HKLM64 else Result := HKCU;
+end;
+
+function AssociationCommand: String;
+begin
+  Result := '"' + InstallRoot + '\{#Product}ChineseLauncher.exe" "%1"';
+end;
+
+function ValidHost: Boolean;
+begin
+  Result := FileExists(ExpandConstant('{app}\{#Product}.exe'));
+end;
+
+function NextButtonClick(CurPageID: Integer): Boolean;
+begin
+  Result := True;
+  if CurPageID <> wpSelectDir then Exit;
+  Result := FileExists(AddBackslash(WizardDirValue) + '{#Product}.exe');
+  if not Result then
+    SuppressibleMsgBox('请选择包含 {#Product}.exe 的软件安装目录。', mbError, MB_OK, IDOK);
+end;
+
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  Entry: TFindRec;
+begin
+  Result := '';
+  if not ValidHost then begin
+    Result := '找不到 {#Product}.exe，已停止安装。';
+    Exit;
+  end;
+  if FileExists(StateFile) and
+     (GetIniString('Install', 'Owner', '', StateFile) <> '{#Product}Chinese.Inno') then begin
+    Result := 'ChineseLauncher 的安装记录属于其他安装器，已停止覆盖。';
+    Exit;
+  end;
+  if DirExists(InstallRoot) and not FileExists(StateFile) then begin
+    if FindFirst(InstallRoot + '\*', Entry) then begin
+      try
+        repeat
+          if (Entry.Name <> '.') and (Entry.Name <> '..') then begin
+            Result := 'ChineseLauncher 目录已有其他内容且不属于本安装器，已停止覆盖。';
+            Break;
+          end;
+        until not FindNext(Entry);
+      finally
+        FindClose(Entry);
+      end;
+    end;
+  end;
+end;
+
+procedure RestoreFileAssociation;
+var
+  Current, Previous, Command, Base: String;
+begin
+  if GetIniString('FileAssociation', 'Managed', '', StateFile) <> '1' then Exit;
+  Base := 'Software\Classes\';
+  if RegQueryStringValue(AssociationRoot, Base + '{#Extension}', '', Current) and
+     (Current = AssociationId) then begin
+    Previous := GetIniString('FileAssociation', 'Previous', '', StateFile);
+    if GetIniString('FileAssociation', 'HadDefault', '0', StateFile) = '1' then
+      RegWriteStringValue(AssociationRoot, Base + '{#Extension}', '', Previous)
+    else begin
+      RegDeleteValue(AssociationRoot, Base + '{#Extension}', '');
+      RegDeleteKeyIfEmpty(AssociationRoot, Base + '{#Extension}');
+    end;
+  end;
+  if RegQueryStringValue(AssociationRoot, Base + AssociationId + '\shell\open\command', '', Command) and
+     (Command = AssociationCommand) then
+    RegDeleteKeyIncludingSubkeys(AssociationRoot, Base + AssociationId);
+end;
+
+procedure InstallFileAssociation;
+var
+  Current, HadDefault, Base: String;
+begin
+  if not WizardIsTaskSelected('fileassociation') then begin
+    RestoreFileAssociation;
+    Exit;
+  end;
+  Base := 'Software\Classes\';
+  Current := '';
+  HadDefault := '0';
+  if RegValueExists(AssociationRoot, Base + '{#Extension}', '') then begin
+    if not RegQueryStringValue(AssociationRoot, Base + '{#Extension}', '', Current) then
+      RaiseException('工程格式关联异常，已停止修改。');
+    HadDefault := '1';
+  end;
+  if (GetIniString('FileAssociation', 'Managed', '', StateFile) <> '1') or
+     (Current <> AssociationId) then begin
+    if not SetIniString('FileAssociation', 'Previous', Current, StateFile) or
+       not SetIniString('FileAssociation', 'HadDefault', HadDefault, StateFile) or
+       not SetIniString('FileAssociation', 'Managed', '1', StateFile) then
+      RaiseException('无法备份原文件关联。');
+  end;
+  if not RegWriteStringValue(AssociationRoot, Base + AssociationId, '', '{#Product} 工程') or
+     not RegWriteStringValue(AssociationRoot, Base + AssociationId + '\DefaultIcon', '',
+       '"' + ExpandConstant('{app}\{#Product}.exe') + '",0') or
+     not RegWriteStringValue(AssociationRoot, Base + AssociationId + '\shell\open\command', '', AssociationCommand) or
+     not RegWriteStringValue(AssociationRoot, Base + '{#Extension}', '', AssociationId) then begin
+    RestoreFileAssociation;
+    RaiseException('文件关联设置失败，已尝试恢复原设置。');
+  end;
+end;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+begin
+  if CurStep = ssPostInstall then begin
+    if not SetIniString('Install', 'Owner', '{#Product}Chinese.Inno', StateFile) then
+      RaiseException('无法写入安装记录。');
+    InstallFileAssociation;
+  end;
+end;
+
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+begin
+  if CurUninstallStep = usUninstall then RestoreFileAssociation;
+  if CurUninstallStep = usPostUninstall then begin
+    RemoveDir(InstallRoot + '\translations');
+    RemoveDir(InstallRoot + '\.inno');
+    RemoveDir(InstallRoot);
+  end;
+end;

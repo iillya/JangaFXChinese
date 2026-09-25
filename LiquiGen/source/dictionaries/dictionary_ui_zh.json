@@ -1,0 +1,31 @@
+{
+  "id": "liquigen-observed-ui-reviewed",
+  "language": "zh-CN",
+  "translations": {
+    "Add a Meshing node to visualize Liquid Mesh": "添加网格化节点以显示液体网格",
+    "Alt+Left Click": "Alt + 鼠标左键",
+    "Appearance": "外观",
+    "Camera Fly Move": "摄像机飞行移动",
+    "Cameras": "摄像机",
+    "Clipping geometry": "裁剪几何体",
+    "Compiling shaders...": "正在编译着色器...",
+    "Ctrl+Left Click": "Ctrl + 鼠标左键",
+    "Drains": "排水口",
+    "Export: Image": "导出：图像",
+    "Force: Constant": "力场：恒定",
+    "GRAVITY": "重力",
+    "Gravity Shape": "重力形状",
+    "Left Click+Right Click": "鼠标左键 + 右键",
+    "Liquid": "液体",
+    "Liquid appearance": "液体外观",
+    "Meshing": "网格化",
+    "Middle Click or Shift+Left Click": "鼠标中键或 Shift + 左键",
+    "No active license": "没有有效许可证",
+    "Node Details": "节点详情",
+    "Orbit": "环绕",
+    "Pan (Alt.)": "平移（Alt）",
+    "Start trial": "开始试用",
+    "Turn": "转向",
+    "Whitewater": "白沫"
+  }
+}
