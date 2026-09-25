@@ -39,7 +39,7 @@ SolidCompression=yes
 CloseApplications=no
 RestartApplications=no
 RestartIfNeededByRun=no
-ChangesAssociations=no
+ChangesAssociations=yes
 SetupLogging=yes
 UninstallLogging=no
 #ifdef TestMode
@@ -57,11 +57,12 @@ DialogFontSize=10
 
 [Messages]
 SelectDirLabel3=请选择包含 EmberGen.exe 的软件目录。补丁只写入其下的 ChineseLauncher 文件夹。
-FinishedLabel=中文补丁已安装。请通过“EmberGen 中文版”快捷方式启动软件。%n%n卸载请使用 Windows“已安装的应用”。卸载会完整删除 ChineseLauncher 文件夹及其中的全部文件，不保留安装目录内的词典或备份。用户目录中的语言与快捷键偏好保留。
+FinishedLabel=中文补丁已安装。请通过“EmberGen 中文版”快捷方式启动软件；若已勾选文件关联，也可双击 .ember 工程打开。Windows 已手动指定的默认应用需要在“打开方式”中更改。%n%n卸载请使用 Windows“已安装的应用”。卸载会恢复仍由本补丁管理的原文件关联，并完整删除 ChineseLauncher 文件夹及其中的全部文件。用户目录中的语言与快捷键偏好保留。
 
 [Tasks]
 Name: "desktopicon"; Description: "创建公共桌面快捷方式"
 Name: "startmenuicon"; Description: "创建开始菜单快捷方式（所有用户）"
+Name: "fileassociation"; Description: "关联 .ember 工程，双击通过 EmberGen 中文版打开"
 
 
 [Files]
@@ -74,7 +75,7 @@ Name: "{autodesktop}\EmberGen 中文版"; Filename: "{app}\ChineseLauncher\Ember
 Name: "{autoprograms}\EmberGen 中文版"; Filename: "{app}\ChineseLauncher\EmberGenChineseLauncher.exe"; WorkingDir: "{app}"; IconFilename: "{app}\EmberGen.exe"; IconIndex: 0; Tasks: startmenuicon
 #endif
 
-; This product does not change project file associations.
+; File association backup and restoration are handled in file_association.iss.
 [UninstallDelete]
 Type: filesandordirs; Name: "{app}\ChineseLauncher"
 
@@ -191,6 +192,7 @@ begin
 end;
 
 #include "cleanup.iss"
+#include "file_association.iss"
 
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
@@ -215,6 +217,7 @@ begin
       RegDeleteKeyIncludingSubkeys(HKLM64,
         'Software\Microsoft\Windows\CurrentVersion\Uninstall\EmberGenChinese.Inno.Experimental_is1');
       #endif
+    InstallFileAssociation;
     CleanupInstallerBackups;
   end;
 end;
@@ -264,7 +267,7 @@ begin
       UnloadDLL(InstallRoot + '\.inno\support.dll');
     end;
 
+    RestoreFileAssociation;
     CleanupInstallerBackups;
-
   end;
 end;

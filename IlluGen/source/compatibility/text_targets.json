@@ -1,0 +1,26 @@
+{
+  "product": "IlluGen",
+  "host_sha256": "7623721da7b57284193b5ed38966a90921d2da85f176b5654dd5df6927006840",
+  "status": "static_candidates_only",
+  "warning": "ABI, font bytes, menu calls, and safe rendering not yet validated.",
+  "functions": {
+    "font_init": {
+      "rva": "0x2a6d30",
+      "size": 382,
+      "sha256": "5daf5c710215635b03428a268a19906d0b140bb9e847bd8de4bfa1eb82b3cba3",
+      "first_bytes": "5657534881ece00000000f29b424d000"
+    },
+    "find_or_create_glyph_from_index": {
+      "rva": "0x2aeb00",
+      "size": 475,
+      "sha256": "e7d737afdfc29bebc519e5993edc3c47db8cf85b3f6b86d21a8b0a0d044a06b2",
+      "first_bytes": "4157415641554154565755534883ec58"
+    },
+    "convert_to_temp_glyphs": {
+      "rva": "0x2afbb0",
+      "size": 1174,
+      "sha256": "a3e6fdcfc7438236e25029b53baf98b3f9ad815e8a9daf1fd9c1e5d9e077bef8",
+      "first_bytes": "4157415641554154565755534881eca8"
+    }
+  }
+}

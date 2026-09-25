@@ -8,8 +8,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 HOST = Path(r'C:\Program Files\JangaFX\EmberGen\EmberGen.exe')
 
-def inspect(output_directory=None):
-    data = HOST.read_bytes()
+def inspect(output_directory=None, host_path=HOST):
+    host_path = Path(host_path).resolve()
+    data = host_path.read_bytes()
     pe = struct.unpack_from('<I', data, 0x3c)[0]
     machine, sections = struct.unpack_from('<HH', data, pe + 4)
     optional_size = struct.unpack_from('<H', data, pe + 20)[0]
@@ -56,7 +57,7 @@ def inspect(output_directory=None):
             text = m.group()[:-1].decode('ascii')
             if re.search('[A-Za-z]{3}', text):
                 strings.append(dict(text=text, rva=s['rva'] + m.start()))
-    result = dict(host=str(HOST), sha256=hashlib.sha256(data).hexdigest(), machine=hex(machine),
+    result = dict(host=str(host_path), sha256=hashlib.sha256(data).hexdigest(), machine=hex(machine),
                   image_base=hex(image_base), sections=mappings, imports=imports, strings=strings)
     out = Path(output_directory) if output_directory else ROOT / 'build' / 'analysis'
     out.mkdir(parents=True, exist_ok=True)
@@ -73,4 +74,6 @@ if __name__ == '__main__':
     import argparse
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output-dir', type=Path, help='Separate inventory directory for this host version')
-    inspect(parser.parse_args().output_dir)
+    parser.add_argument('--host', type=Path, default=HOST, help='Exact installed JangaFX executable')
+    args = parser.parse_args()
+    inspect(args.output_dir, args.host)

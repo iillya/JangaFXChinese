@@ -1,6 +1,9 @@
 @echo off
 setlocal
-call "%~dp0source\tools\build_runtime.bat"
-set "RESULT=%ERRORLEVEL%"
-if /I not "%~1"=="--no-pause" pause
-exit /b %RESULT%
+if "%~1"=="" goto embergen
+if /I "%~1"=="EmberGen" goto embergen
+echo %~1 has no validated localization runtime yet. See %~dp0README.md.
+exit /b 2
+:embergen
+call "%~dp0EmberGen\build.bat" --no-pause
+exit /b %ERRORLEVEL%

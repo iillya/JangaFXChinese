@@ -10,6 +10,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
 HERE = Path(__file__).resolve().parent
+DEFAULT_ISCC = ROOT.parents[1] / '_ThirdParty/InnoSetup/7.1.0/ISCC.exe'
 
 
 def iss_string(value):
@@ -76,7 +77,7 @@ def refresh_release_icon(installer):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--iscc', type=Path, default=os.environ.get('INNO_ISCC', ROOT.parent / '_ThirdParty/InnoSetup/7.1.0/ISCC.exe'))
+    parser.add_argument('--iscc', type=Path, default=os.environ.get('INNO_ISCC', DEFAULT_ISCC))
     # Keep the release version fixed; change it only at the user's explicit request.
     parser.add_argument('--version', default='1.0.0')
     parser.add_argument('--runtime-dir', type=Path, help='Use an alternate runtime build under this project')

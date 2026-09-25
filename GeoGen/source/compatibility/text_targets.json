@@ -1,0 +1,26 @@
+{
+  "product": "GeoGen",
+  "host_sha256": "3cef59d724158dba03de2e13f44c15c031e9bbd22111185add5d7dfbbdf7d642",
+  "status": "static_candidates_only",
+  "warning": "ABI, font bytes, menu calls, and safe rendering not yet validated.",
+  "functions": {
+    "font_init": {
+      "rva": "0x2d7af0",
+      "size": 382,
+      "sha256": "0cddf76d3d766e50a64e30b1a669c5c498918a424f7968f23e1b52d39bb7520a",
+      "first_bytes": "5657534881ece00000000f29b424d000"
+    },
+    "find_or_create_glyph_from_index": {
+      "rva": "0x2df8c0",
+      "size": 475,
+      "sha256": "b9bbe4055207c17c36aa7fdbe0c013a5c5166164af5914425d3e03f5d695a88c",
+      "first_bytes": "4157415641554154565755534883ec58"
+    },
+    "convert_to_temp_glyphs": {
+      "rva": "0x2e0970",
+      "size": 1174,
+      "sha256": "98a5c6a5f5dd8528048d1d0583e60c1bf81dde62b7caf7ba0dd675e4df96026b",
+      "first_bytes": "4157415641554154565755534881eca8"
+    }
+  }
+}

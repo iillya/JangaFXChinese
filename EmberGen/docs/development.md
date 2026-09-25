@@ -9,7 +9,7 @@
 - `source/dictionaries/`：三个正式 JSON 词典，是随附词典唯一的源码维护位置。
 - `source/ui/`：宿主菜单、中英快捷键及独立设置窗口。
 - `source/compatibility/`：自动入口定位、指令指纹及依赖校验。`hook_profiles.h` 由已审查宿主生成，不应手改。
-- `source/installer/`：安装器脚本、安装目录校验和载荷清单。仅管理 ChineseLauncher，不修改工程文件关联。
+- `source/installer/`：安装器脚本、目录校验、载荷清单和可恢复的 `.ember` 工程关联。
 - `source/tools/`：构建、提取、分析、词典审查和指纹生成工具。`reviewed_ui.tsv` 是人工翻译来源记录，必须保留。
 - `source/tests/`：回归测试与明确命名的运行脚本，不再使用含义不明的 `test.bat`。
 - `source/third_party/detours/`：第三方 Hook 库及许可证，保留上游文件名。
@@ -46,6 +46,7 @@
 - `source/tests/run_compatibility_tests.bat`：本机宿主匹配、内存重排样本、重复入口、指令变化及错误调用关系。
 - `python source/tools/audit_dictionary.py`：词典重复、冲突、空白与占位符检查。
 - `python source/tests/test_release_package.py`：正式载荷、诊断程序拒绝规则和仅含动态模板的真实宿主挂起加载。
+- 测试安装包构建后运行 `python source/tests/test_file_association.py`：在私有 HKCU 测试子树验证关联、升级、恢复、取消关联、保留后续用户选择，以及中文/空格路径引号。
 - `python source/installer/package_installer.py --test-mode --runtime-dir <输出目录>` 后运行
   `python source/tests/test_installer_lifecycle.py`：隔离目录安装、升级、五项载荷哈希、卸载以及原宿主保留。
 

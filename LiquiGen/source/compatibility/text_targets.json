@@ -1,0 +1,26 @@
+{
+  "product": "LiquiGen",
+  "host_sha256": "02a00016228a8895f357889fd08c6726ad2ef0cdd27d6d8cf72664945d0c3a9e",
+  "status": "static_candidates_only",
+  "warning": "ABI, font bytes, menu calls, and safe rendering not yet validated.",
+  "functions": {
+    "font_init": {
+      "rva": "0x454e40",
+      "size": 382,
+      "sha256": "a96934ef5ad7e372399960555c60395bb27304805c149c366e153c9c714eea0b",
+      "first_bytes": "5657534881ece00000000f29b424d000"
+    },
+    "find_or_create_glyph_from_index": {
+      "rva": "0x45cc90",
+      "size": 475,
+      "sha256": "e581bef291399b36cd55e50576e5908031795b80fdcf356fb051d6b286f7d37b",
+      "first_bytes": "4157415641554154565755534883ec58"
+    },
+    "convert_to_temp_glyphs": {
+      "rva": "0x45dcc0",
+      "size": 1174,
+      "sha256": "f523461339aaa1fef001fcc2f7ac2060985b0746772528e1c8d818b1f9ef706d",
+      "first_bytes": "4157415641554154565755534881eca8"
+    }
+  }
+}
