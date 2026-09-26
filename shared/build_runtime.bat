@@ -15,7 +15,10 @@ if not errorlevel 0 exit /b 1
 lib /nologo /OUT:"%OBJ%\detours.lib" "%OBJ%\detours.obj" "%OBJ%\disasm.obj" "%OBJ%\modules.obj"
 if errorlevel 1 exit /b 1
 if not errorlevel 0 exit /b 1
-cl /nologo /O2 /MT /W4 /WX /LD /EHsc /std:c++17 /utf-8 /D_CRT_SECURE_NO_WARNINGS "%SRC%\jui_hook.cpp" /Fo"%OBJ%\jui_hook.obj" /Fe:"%OUT%\JangaFXChineseHook.dll" /link /IMPLIB:"%OBJ%\jui_hook.lib" "%OBJ%\detours.lib" user32.lib
+rc /nologo /fo "%OBJ%\menu_controls.res" "%ROOT%\shared\ui\menu_controls.rc"
+if errorlevel 1 exit /b 1
+if not errorlevel 0 exit /b 1
+cl /nologo /O2 /MT /W4 /WX /LD /EHsc /std:c++17 /utf-8 /D_CRT_SECURE_NO_WARNINGS "%SRC%\jui_hook.cpp" /Fo"%OBJ%\jui_hook.obj" /Fe:"%OUT%\JangaFXChineseHook.dll" /link /IMPLIB:"%OBJ%\jui_hook.lib" "%OBJ%\detours.lib" "%OBJ%\menu_controls.res" user32.lib gdi32.lib shell32.lib comctl32.lib dwmapi.lib
 if errorlevel 1 exit /b 1
 if not errorlevel 0 exit /b 1
 cl /nologo /O2 /MT /W4 /WX /EHsc /std:c++17 /utf-8 "%SRC%\launcher.cpp" /Fo"%OBJ%\launcher.obj" /Fe:"%OUT%\GeoGenChineseLauncher.exe" /link /SUBSYSTEM:WINDOWS user32.lib

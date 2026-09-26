@@ -7,6 +7,7 @@ strings and existing dictionary keys so each batch is reviewable and repeatable.
 import json
 import re
 from pathlib import Path
+from formal_dictionary import save_dictionary
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -35,11 +36,11 @@ def apply(product: str, additions: dict[str, str]) -> int:
             raise ValueError(f"{product}: empty translation: {source!r}")
         if PLACEHOLDER.findall(source) != PLACEHOLDER.findall(translation):
             raise ValueError(f"{product}: format placeholders changed: {source!r}")
-    target = dictionaries / "dictionary_ui_zh.json"
+    target = dictionaries / "dictionary_zh.json"
     data = json.loads(target.read_text(encoding="utf-8"))
     pending = {key: value for key, value in additions.items() if key not in existing}
     data["translations"].update(pending)
-    target.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    save_dictionary(target, data)
     return len(pending)
 
 

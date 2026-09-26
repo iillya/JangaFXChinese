@@ -1,6 +1,7 @@
 """Reuse manually reviewed help in another host only for exact source text."""
 import json
 from pathlib import Path
+from formal_dictionary import save_dictionary
 
 ROOT = Path(__file__).resolve().parents[1]
 PRODUCTS = ('GeoGen', 'IlluGen', 'LiquiGen')
@@ -12,13 +13,13 @@ def terms(path):
 
 def main():
     reviewed = {product: terms(ROOT / product /
-               'source/dictionaries/dictionary_help_manual_zh.json')
+               'source/dictionaries/dictionary_zh.json')
                 for product in PRODUCTS}
     for product in PRODUCTS:
         folder = ROOT / product / 'source/dictionaries'
         current = {}
-        for path in list(folder.glob('dictionary_*_zh.json')) + list(
-                (ROOT / 'shared/dictionaries').glob('dictionary_*_zh.json')):
+        for path in list(folder.glob('*_zh.json')) + list(
+                (ROOT / 'shared/dictionaries').glob('*_zh.json')):
             if path.name == 'dictionary_cross_reused_zh.json':
                 continue
             current.update(terms(path))
@@ -41,7 +42,7 @@ def main():
         output = folder / 'dictionary_cross_reused_zh.json'
         payload = {'id': product.lower() + '-exact-cross-product-help',
                    'language': 'zh-CN', 'translations': dict(sorted(candidates.items()))}
-        output.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
+        save_dictionary(output, payload)
         print(product, 'exact manual help reused:', len(candidates), 'conflicts:', len(conflicts))
 
 

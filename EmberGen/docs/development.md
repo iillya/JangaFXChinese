@@ -6,8 +6,8 @@
 
 - `source/core/`：启动器、显示 Hook、初始化和可选诊断。
 - 仓库 `shared/text/`：四款共用词典解析、动态文本匹配、中文换行、排版与字形缓存。
-- `source/dictionaries/`：六个正式 JSON 词典，是本产品随附词典的源码维护位置。
-- `source/ui/`：宿主菜单、中英快捷键及独立设置窗口。
+- `source/dictionaries/dictionary_zh.json`：唯一正式词典，保留原有全部人工译文。
+- `source/ui/`：EmberGen 菜单 ABI 的薄适配器；按钮、快捷键和设置窗口共用仓库 `shared/ui/`。
 - `source/compatibility/`：自动入口定位、指令指纹及依赖校验。`hook_profiles.h` 由已审查宿主生成，不应手改。
 - `source/installer/`：安装器脚本、目录校验、载荷清单和可恢复的 `.ember` 工程关联。
 - `source/tools/`：构建、提取、分析、词典审查和指纹生成工具。`reviewed_ui.tsv` 是人工翻译来源记录，必须保留。
@@ -48,7 +48,7 @@
 - `python source/tests/test_release_package.py`：正式载荷、诊断程序拒绝规则和仅含动态模板的真实宿主挂起加载。
 - 测试安装包构建后运行 `python source/tests/test_file_association.py`：在私有 HKCU 测试子树验证关联、升级、恢复、取消关联、保留后续用户选择，以及中文/空格路径引号。
 - `python source/installer/package_installer.py --test-mode --runtime-dir <输出目录>` 后运行
-  `python source/tests/test_installer_lifecycle.py`：隔离目录安装、升级、五项载荷哈希、卸载以及原宿主保留。
+  `python source/tests/test_installer_lifecycle.py`：隔离目录安装、升级、载荷哈希、旧官方词典备份、用户词典保留、卸载以及原宿主保留。
 
 兼容层只在启动扫描一次可执行节。完整函数指纹保留 ABI、结构成员位移、内部跳转和常量，
 只屏蔽 RIP 地址和外部跳转位移；唯一匹配后继续检查已知函数依赖。

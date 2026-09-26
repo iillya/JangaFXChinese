@@ -32,6 +32,15 @@ def main():
         for item in manifest['payload']:
             assert digest(target / 'ChineseLauncher' / item['name']) == item['sha256'], item['name']
         assert digest(host) == before
+        translations = target / 'ChineseLauncher/translations'
+        if phase == 'install':
+            (translations / 'dictionary_ui_zh.json').write_text('old official dictionary', encoding='utf-8')
+            (translations / 'custom_zh.json').write_text('user dictionary', encoding='utf-8')
+        else:
+            assert not (translations / 'dictionary_ui_zh.json').exists()
+            assert (translations / 'custom_zh.json').read_text(encoding='utf-8') == 'user dictionary'
+            backups = list((target / 'ChineseLauncher/.inno/backups').rglob('dictionary_ui_zh.json'))
+            assert len(backups) == 1 and backups[0].read_text(encoding='utf-8') == 'old official dictionary'
     uninstaller = target / 'ChineseLauncher/.inno/unins000.exe'
     subprocess.run([str(uninstaller), '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART',
                     '/LOG=' + str(target / 'uninstall.log')], check=True)

@@ -9,6 +9,7 @@ import hashlib
 import json
 import re
 from pathlib import Path
+from formal_dictionary import save_dictionary
 from extract_project_strings import strings as project_strings
 from reviewed_native_help import REVIEWED as NATIVE_HELP
 
@@ -530,7 +531,7 @@ def apply():
                 raise ValueError(f"format tokens changed: {source!r}")
             if source not in existing:
                 additions[source] = target
-        output = folder / "dictionary_ui_zh.json"
+        output = folder / "dictionary_zh.json"
         document = json.loads(output.read_text(encoding="utf-8"))
         for original in EXPANDED_FORMATS:
             # Earlier entries from this review used English grammar captures.
@@ -552,7 +553,7 @@ def apply():
     if unresolved:
         raise ValueError(f"reviewed text absent or uncovered: {sorted(unresolved)!r}")
     for output, document in documents:
-        output.write_text(json.dumps(document, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        save_dictionary(output, document)
     return counts
 
 

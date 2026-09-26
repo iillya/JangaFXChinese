@@ -2,6 +2,9 @@
 import json
 import re
 from pathlib import Path
+import sys
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "tools"))
+from formal_dictionary import save_dictionary
 
 ROOT = Path(__file__).resolve().parents[2]
 EXPECTED = '895b456e4c9e4bf51bcf555aee195eda10f95cf1a3d59c53f865c6226da834b3'
@@ -42,8 +45,7 @@ def main():
                 raise ValueError(f'Conflicting enum alias: {alias}')
             translations[alias] = value
     out = ROOT / 'source/dictionaries/dictionary_nodes_ui_zh.json'
-    out.write_text(json.dumps({'id': 'embergen-nodes-ui', 'language': 'zh-CN',
-                              'translations': translations}, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
+    save_dictionary(out, {'translations': translations})
     print(f'{out.name}: {len(translations)} reviewed translations')
 
 if __name__ == '__main__':

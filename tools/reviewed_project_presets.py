@@ -6,6 +6,7 @@ form used by some JangaFX preset browsers. Project files are untouched.
 
 import json
 from pathlib import Path
+from formal_dictionary import save_dictionary
 
 ROOT = Path(__file__).resolve().parents[1]
 INSTALLED = Path("C:/Program Files/JangaFX")
@@ -337,9 +338,9 @@ def apply(product: str, reviewed: dict[str, str]) -> tuple[int, int]:
     dictionary_dir = ROOT / product / "source" / "dictionaries"
     output = dictionary_dir / "dictionary_project_presets_zh.json"
     existing = {}
-    paths = [path for path in dictionary_dir.glob("dictionary_*_zh.json") if path != output]
+    paths = [path for path in dictionary_dir.glob("*_zh.json") if path != output]
     if product != "EmberGen":
-        paths += list((ROOT / "shared" / "dictionaries").glob("dictionary_*_zh.json"))
+        paths += list((ROOT / "shared" / "dictionaries").glob("*_zh.json"))
     for path in paths:
         existing.update(json.loads(path.read_text(encoding="utf-8"))["translations"])
     translations = {}
@@ -361,7 +362,7 @@ def apply(product: str, reviewed: dict[str, str]) -> tuple[int, int]:
         "language": "zh-CN",
         "translations": dict(sorted(translations.items())),
     }
-    output.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    save_dictionary(output, payload)
     return len(reviewed), len(translations)
 
 

@@ -26,6 +26,8 @@
 #include "display_lookup.h"
 #include "font_resolver.h"
 #include "runtime_options.h"
+#include "menu_resolver.h"
+#include "../ui/native_menu.h"
 #include "../text/outline_reuse.h"
 #include "../text/pixel_size_reuse.h"
 #include <intrin.h>
@@ -178,7 +180,8 @@ void* hookLayout(void* arg1, const NativeString* arg2, const NativeString* arg3,
 #endif
 
 void* hookTextWidget(void* arg1, const NativeString* source, void* arg3, void* arg4) {
-    if (translatingWidget || !source || !source->data || source->size <= 0 || source->size > 16384)
+    if (!JangaFXNativeMenu::enabled.load(std::memory_order_relaxed) ||
+        translatingWidget || !source || !source->data || source->size <= 0 || source->size > 16384)
         return originalTextWidget(arg1, source, arg3, arg4);
     const std::string* translation = nullptr;
     try {
@@ -207,7 +210,8 @@ void* hookTextWidget(void* arg1, const NativeString* source, void* arg3, void* a
 
 void* hookWrap(void* output, void* font, const NativeString* source, int width,
                void* allocator, void* context) {
-    if (wrapping || !source || !source->data || source->size <= 0 || source->size > 16384)
+    if (!JangaFXNativeMenu::enabled.load(std::memory_order_relaxed) ||
+        wrapping || !source || !source->data || source->size <= 0 || source->size > 16384)
         return originalWrap(output, font, source, width, allocator, context);
     const std::string* translated = nullptr;
     try {
@@ -256,7 +260,8 @@ void* hookWrap(void* output, void* font, const NativeString* source, int width,
 
 void hookConvert(void* font, const NativeString* source, unsigned flags, void* context) {
     EmberGenChinese::ConversionGlyphCache::Scope glyphScope(conversionGlyphCache);
-    if (converting || !source || !source->data || source->size <= 0 || source->size > 16384) {
+    if (!JangaFXNativeMenu::enabled.load(std::memory_order_relaxed) ||
+        converting || !source || !source->data || source->size <= 0 || source->size > 16384) {
         originalConvert(font, source, flags, context);
         return;
     }
@@ -369,7 +374,7 @@ void writeCompatibilityReport(const wchar_t* product, bool ready,
                               bool translationsLoaded, unsigned rejectedDictionaries,
                               LONG detourStatus,
                               bool modulePinned, bool wrapInstalled,
-                              bool widgetInstalled, int fontRestoreStatus) noexcept {
+                              bool widgetInstalled, bool menuInstalled, int fontRestoreStatus) noexcept {
     try {
         const auto localAppData = JangaFXPaths::environment(L"LOCALAPPDATA");
         if (localAppData.empty()) return;
@@ -390,6 +395,8 @@ void writeCompatibilityReport(const wchar_t* product, bool ready,
             << " module_pinned=" << modulePinned
             << " wrap_hook=" << wrapInstalled
             << " text_widget_hook=" << widgetInstalled
+            << " menu_hook=" << menuInstalled
+            << " chinese_enabled=" << JangaFXNativeMenu::enabled.load(std::memory_order_relaxed)
             << " font_hooks=" << fontHooksInstalled
             << " share_fonts=" << (fontHooksInstalled && shareFonts)
             << " lazy_ascii=" << (fontHooksInstalled && lazyAscii)
@@ -409,7 +416,7 @@ DWORD WINAPI worker(void*) {
     unsigned fontRecords = 0;
     bool fontsPatched = false, translationsLoaded = false, modulePinned = false;
     unsigned rejectedDictionaries = 0;
-    bool wrapInstalled = false, widgetInstalled = false;
+    bool wrapInstalled = false, widgetInstalled = false, menuInstalled = false;
     int fontRestoreStatus = -1; // Not needed; 0 means failed, 1 means restored.
     LONG detourStatus = -1;
     try {
@@ -449,6 +456,10 @@ DWORD WINAPI worker(void*) {
                     // Resolve immutable native bodies before Detours rewrites
                     // any prologue; checking an already hooked converter must fail.
                     fontAddresses = JangaFXCompatibility::resolveFonts(image, imageSize, address);
+                    const auto menuAddresses = JangaFXCompatibility::resolveMenu(image, imageSize, address);
+                    if (menuAddresses[0])
+                        JangaFXNativeMenu::initialize(self, profile->product, menuAddresses[0],
+                            menuAddresses[1], menuAddresses[2], menuAddresses[4], false);
                     originalConvert = reinterpret_cast<Convert>(const_cast<unsigned char*>(address));
                     const auto wrapResolution = JangaFXCompatibility::scan(image, imageSize, JangaFXWrapProfile::wrap);
                     const auto measureResolution = JangaFXCompatibility::scan(image, imageSize, JangaFXWrapProfile::measure);
@@ -476,6 +487,9 @@ DWORD WINAPI worker(void*) {
                         wrapInstalled = JangaFXHooks::install({JangaFXHooks::bind(originalWrap, hookWrap)}) == NO_ERROR;
                     if (ready && originalTextWidget)
                         widgetInstalled = JangaFXHooks::install({JangaFXHooks::bind(originalTextWidget, hookTextWidget)}) == NO_ERROR;
+                    if (ready && menuAddresses[0])
+                        menuInstalled = JangaFXHooks::install({JangaFXHooks::bind(
+                            JangaFXNativeMenu::original, JangaFXNativeMenu::hook)}) == NO_ERROR;
                     if (ready) {
                         shareFonts = JangaFXOptions::enabled(L"JANGAFX_CHINESE_SHARE_FONTS");
                         lazyAscii = JangaFXOptions::enabled(L"JANGAFX_CHINESE_LAZY_ASCII");
@@ -505,7 +519,7 @@ DWORD WINAPI worker(void*) {
     } catch (...) { ready = false; }
     writeCompatibilityReport(profile ? profile->product : L"Unknown", ready, resolution,
                              fontRecords, fontsPatched, translationsLoaded, rejectedDictionaries, detourStatus,
-                             modulePinned, wrapInstalled, widgetInstalled, fontRestoreStatus);
+                             modulePinned, wrapInstalled, widgetInstalled, menuInstalled, fontRestoreStatus);
     signalResult(ready);
 #ifdef JANGAFX_DIAGNOSTIC_CAPTURE
     if (ready) {

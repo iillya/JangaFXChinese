@@ -6,6 +6,7 @@ property names and technical brand identifiers are intentionally omitted.
 
 import json
 from pathlib import Path
+from formal_dictionary import save_dictionary
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -843,9 +844,9 @@ def apply(product: str, entries: dict[str, str]) -> int:
     observed = {item["text"] for item in json.loads(inventory.read_text(encoding="utf-8"))["strings"]}
     output = folder / "dictionary_project_content_zh.json"
     existing = {}
-    files = [p for p in folder.glob("dictionary_*_zh.json") if p != output]
+    files = [p for p in folder.glob("*_zh.json") if p != output]
     if product != "EmberGen":
-        files += list((ROOT / "shared" / "dictionaries").glob("dictionary_*_zh.json"))
+        files += list((ROOT / "shared" / "dictionaries").glob("*_zh.json"))
     for path in files:
         existing.update(json.loads(path.read_text(encoding="utf-8"))["translations"])
     for key, value in entries.items():
@@ -860,7 +861,7 @@ def apply(product: str, entries: dict[str, str]) -> int:
         "language": "zh-CN",
         "translations": dict(sorted((k, v) for k, v in entries.items() if k not in existing)),
     }
-    output.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    save_dictionary(output, payload)
     return len(payload["translations"])
 
 

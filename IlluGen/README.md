@@ -6,7 +6,17 @@
 
 日志位于 `%LOCALAPPDATA%\JangaFXChinese\IlluGen\logs`。升级会覆盖同名随附词典；自行修改前请在补丁目录外保存备份。卸载会移除安装器管理的文件，原程序和工程保留。安装器会检查软件是否退出，不会替你关闭正在使用的窗口。
 
-正式词典在 `source/dictionaries` 和 `../shared/dictionaries`；`carryover.candidate.json` 是未直接加载的参考候选。安装包及可再生成的中间文件分别在 `dist`、`build`。
+## 中英切换与署名
+
+主菜单“Help/帮助”后有 **中/英** 和蓝色 **Bilibili 神说要凑数汉化** 按钮。
+点击中/英或按 **F3** 切换显示语言，中文开启时按钮高亮；右键中/英可自定义快捷键。
+点击署名打开作者页面。语言与快捷键保存在 `%LOCALAPPDATA%\JangaFXChinese\IlluGen\settings.ini`。
+按钮采用软件原生绘制，不增加 Qt 依赖；其他版本须通过菜单接口检查。
+
+正式词典仅随附一份 `ChineseLauncher\translations\dictionary_zh.json`，包含菜单、节点、参数、提示、预设和动态模板。
+升级会将旧版随附的分散词典核对哈希后备份至 `%LOCALAPPDATA%\JangaFXChinese\IlluGen\dictionary-backups`，再移出加载目录；自建词典保留。
+
+正式词典在 `source/dictionaries/dictionary_zh.json`；`carryover.candidate.json` 是未直接加载的参考候选。安装包及可再生成的中间文件分别在 `dist`、`build`。
 
 ## 查词与性能
 

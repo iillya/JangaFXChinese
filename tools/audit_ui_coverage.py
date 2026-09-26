@@ -12,6 +12,7 @@ import hashlib
 import io
 import json
 from pathlib import Path
+from formal_dictionary import save_dictionary
 import re
 import struct
 import sys
@@ -213,13 +214,13 @@ def main():
     for product, before, baseline, host, sources, files, additions in work:
         translated = dict(before)
         if args.apply:
-            target = ROOT / product / 'source/dictionaries/dictionary_coverage_zh.json'
+            target = ROOT / product / 'source/dictionaries/dictionary_zh.json'
             document = read(target) if target.exists() else {
                 'id': product.lower() + '-source-coverage-reviewed',
                 'language': 'zh-CN', 'translations': {}}
             document['translations'].update(additions)
             document['translations'] = dict(sorted(document['translations'].items()))
-            write(target, document)
+            save_dictionary(target, document)
             translated = dictionaries(product)
         for key, value in baseline.items():
             if translated.get(key) != value:

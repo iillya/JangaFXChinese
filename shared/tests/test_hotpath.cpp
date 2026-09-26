@@ -27,6 +27,14 @@ void nativeConvert(void*, const NativeString* text, unsigned, void*) {
     if (throwNative) throw std::runtime_error("native failure");
     lastText.assign(text->data, static_cast<size_t>(text->size));
 }
+void* nativeWidget(void* output, const NativeString* text, void*, void*) {
+    nativeConvert(nullptr, text, 0, nullptr);
+    return output;
+}
+void* nativeWrap(void* output, void*, const NativeString* text, int, void*, void*) {
+    nativeConvert(nullptr, text, 0, nullptr);
+    return output;
+}
 }
 
 int main() {
@@ -59,6 +67,26 @@ int main() {
     const auto elapsed = std::chrono::duration<double, std::milli>(
         std::chrono::steady_clock::now() - started).count();
     assert(nativeCalls == 100000 && lastText == "节点");
+    JangaFXNativeMenu::enabled.store(false);
+    hookConvert(nullptr, &source, 0, nullptr);
+    assert(lastText == "Node");
+    JangaFXNativeMenu::enabled.store(true);
+    hookConvert(nullptr, &source, 0, nullptr);
+    assert(lastText == "节点");
+
+    originalTextWidget = nativeWidget;
+    originalWrap = nativeWrap;
+    for (bool chinese : {false, true}) {
+        JangaFXNativeMenu::enabled.store(chinese);
+        const auto expected = chinese ? "节点" : "Node";
+        unsigned calls = nativeCalls;
+        assert(hookTextWidget(&calls, &source, nullptr, nullptr) == &calls);
+        assert(lastText == expected && nativeCalls == calls + 1);
+        calls = nativeCalls;
+        assert(hookWrap(&calls, nullptr, &source, 0, nullptr, nullptr) == &calls);
+        assert(lastText == expected && nativeCalls == calls + 1);
+    }
+    std::cout << "PASS: language toggle gates convert, text widget and wrapped tooltip paths\n";
 
     nativeCalls = 0;
     throwNative = true;

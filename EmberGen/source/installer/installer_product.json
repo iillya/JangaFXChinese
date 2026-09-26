@@ -5,11 +5,7 @@
   "payload": {
     "EmberGenChineseHook.dll": "build/out/EmberGenChineseHook.dll",
     "EmberGenChineseLauncher.exe": "build/out/EmberGenChineseLauncher.exe",
-    "translations/dictionary_ui_zh.json": "source/dictionaries/dictionary_ui_zh.json",
-    "translations/dictionary_nodes_ui_zh.json": "source/dictionaries/dictionary_nodes_ui_zh.json",
-    "translations/dictionary_project_content_zh.json": "source/dictionaries/dictionary_project_content_zh.json",
-    "translations/dictionary_project_presets_zh.json": "source/dictionaries/dictionary_project_presets_zh.json",
-    "translations/dictionary_interface_zh.json": "source/dictionaries/dictionary_interface_zh.json"
+    "translations/dictionary_zh.json": "source/dictionaries/dictionary_zh.json"
   },
   "id": "EmberGenChinese"
 }

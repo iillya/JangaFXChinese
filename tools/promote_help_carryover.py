@@ -5,6 +5,7 @@ never machine-translates or changes a native node/parameter identifier.
 """
 import json
 from pathlib import Path
+from formal_dictionary import save_dictionary
 import re
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -21,7 +22,7 @@ def translations(path):
 def write(path, name, terms):
     path.parent.mkdir(parents=True, exist_ok=True)
     payload = {'id': name, 'language': 'zh-CN', 'translations': dict(sorted(terms.items()))}
-    path.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
+    save_dictionary(path, payload)
 
 
 def main():
@@ -31,11 +32,11 @@ def main():
     selected = {}
     for product in PRODUCTS:
         current = {}
-        for file in sorted((ROOT / product / 'source/dictionaries').glob('dictionary_*_zh.json')):
+        for file in sorted((ROOT / product / 'source/dictionaries').glob('*_zh.json')):
             if file.name == 'dictionary_help_zh.json':
                 continue
             current.update(translations(file))
-        for file in sorted((ROOT / 'shared/dictionaries').glob('dictionary_*_zh.json')):
+        for file in sorted((ROOT / 'shared/dictionaries').glob('*_zh.json')):
             if file.name == 'dictionary_help_carryover_zh.json':
                 continue
             current.update(translations(file))

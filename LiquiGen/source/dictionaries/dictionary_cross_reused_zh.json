@@ -1,8 +1,0 @@
-{
-  "id": "liquigen-exact-cross-product-help",
-  "language": "zh-CN",
-  "translations": {
-    "Offset applied to the frame numbers used in the resultant filenames.": "输出文件名中帧编号的偏移量。",
-    "Used with a camera node to set a specific look-at position; great for achieving smooth panning shots and orbits around entities.": "与摄像机节点配合设置注视目标位置，便于制作平滑的摇摄镜头及围绕对象的环绕镜头。"
-  }
-}

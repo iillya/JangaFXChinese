@@ -1,6 +1,6 @@
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
-#include "../ui/menu_controls.h"
+#include "../../../shared/ui/menu_controls.h"
 #include <cassert>
 #include <iostream>
 
@@ -13,18 +13,18 @@ LRESULT CALLBACK observeCharacters(HWND window, UINT message, WPARAM wParam, LPA
     return DefSubclassProc(window, message, wParam, lParam);
 }
 INT_PTR CALLBACK saveDialog(HWND dialog, UINT message, WPARAM wParam, LPARAM lParam) {
-    const auto result = EmberGenMenuControls::dialogProc(dialog, message, wParam, lParam);
+    const auto result = JangaFXMenuControls::dialogProc(dialog, message, wParam, lParam);
     if (message == WM_INITDIALOG) {
         assert(GetDlgItem(dialog, 202));
-        EmberGenMenuControls::dialogProc(dialog, WM_COMMAND, 203, 0);
-        assert(EmberGenMenuControls::pendingShortcut == VK_F3);
-        EmberGenMenuControls::dialogProc(dialog, WM_COMMAND, 202, 0);
-        EmberGenMenuControls::captureKey(dialog, VK_ESCAPE, 0, 0);
-        assert(!EmberGenMenuControls::listening && EmberGenMenuControls::pendingShortcut == VK_F3);
-        EmberGenMenuControls::dialogProc(dialog, WM_COMMAND, 202, 0);
-        EmberGenMenuControls::captureKey(dialog, VK_F8, 0, HOTKEYF_CONTROL);
+        JangaFXMenuControls::dialogProc(dialog, WM_COMMAND, 203, 0);
+        assert(JangaFXMenuControls::pendingShortcut == VK_F3);
+        JangaFXMenuControls::dialogProc(dialog, WM_COMMAND, 202, 0);
+        JangaFXMenuControls::captureKey(dialog, VK_ESCAPE, 0, 0);
+        assert(!JangaFXMenuControls::listening && JangaFXMenuControls::pendingShortcut == VK_F3);
+        JangaFXMenuControls::dialogProc(dialog, WM_COMMAND, 202, 0);
+        JangaFXMenuControls::captureKey(dialog, VK_F8, 0, HOTKEYF_CONTROL);
         // End during initialization, before the test dialog can become visible.
-        EmberGenMenuControls::dialogProc(dialog, WM_COMMAND, IDOK, 0);
+        JangaFXMenuControls::dialogProc(dialog, WM_COMMAND, IDOK, 0);
     }
     return result;
 }
@@ -34,21 +34,21 @@ int main() {
     assert(GetTempPathW(MAX_PATH, temporary));
     assert(GetTempFileNameW(temporary, L"EGC", 0, file));
     const auto instance = GetModuleHandleW(nullptr);
-    EmberGenMenuControls::initialize(instance, file, toggled);
-    assert(EmberGenMenuControls::shortcut == VK_F3);
+    JangaFXMenuControls::initialize(instance, file, toggled);
+    assert(JangaFXMenuControls::shortcut == VK_F3);
     HWND host = CreateWindowExW(0, L"STATIC", L"Test", WS_OVERLAPPEDWINDOW,
         0, 0, 600, 300, nullptr, nullptr, instance, nullptr);
     assert(host);
     assert(SetWindowSubclass(host, observeCharacters, 2, 0));
-    assert(SetWindowSubclass(host, EmberGenMenuControls::windowProc,
-        EmberGenMenuControls::subclassId, 0));
+    assert(SetWindowSubclass(host, JangaFXMenuControls::windowProc,
+        JangaFXMenuControls::subclassId, 0));
     SendMessageW(host, WM_KEYDOWN, VK_F3, 0);
     SendMessageW(host, WM_KEYDOWN, VK_F3, 1LL << 30);
     SendMessageW(host, WM_KEYUP, VK_F3, 0);
     assert(toggles == 1); // Holding the shortcut must not repeatedly toggle.
     SendMessageW(host, WM_KEYDOWN, VK_F4, 0);
     assert(toggles == 1);
-    EmberGenMenuControls::shortcut = 'A';
+    JangaFXMenuControls::shortcut = 'A';
     constexpr LPARAM scanA = 0x1eLL << 16, scanB = 0x30LL << 16;
     SendMessageW(host, WM_KEYDOWN, 'A', scanA);
     SendMessageW(host, WM_CHAR, 'a', scanA);
@@ -58,12 +58,12 @@ int main() {
     SendMessageW(host, WM_KEYDOWN, 'B', scanB);
     SendMessageW(host, WM_CHAR, 'b', scanB);
     assert(passedCharacters == 1);
-    EmberGenMenuControls::shortcut = VK_F3;
+    JangaFXMenuControls::shortcut = VK_F3;
     SendMessageW(host, WM_KEYDOWN, 'A', scanA);
     SendMessageW(host, WM_CHAR, 'a', scanA);
     assert(passedCharacters == 2); // A later unbound press must be delivered.
     assert(DialogBoxParamW(instance, MAKEINTRESOURCEW(201), host, saveDialog, 0) == IDOK);
-    assert(EmberGenMenuControls::shortcut == MAKEWORD(VK_F8, HOTKEYF_CONTROL));
+    assert(JangaFXMenuControls::shortcut == MAKEWORD(VK_F8, HOTKEYF_CONTROL));
     assert(GetPrivateProfileIntW(L"Display", L"Hotkey", 0, file) == MAKEWORD(VK_F8, HOTKEYF_CONTROL));
     DestroyWindow(host);
     DeleteFileW(file);

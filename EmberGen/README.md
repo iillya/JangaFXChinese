@@ -88,6 +88,8 @@
 
 ## 词典与反馈
 
+正式词典统一为 `ChineseLauncher\translations\dictionary_zh.json`，包含全部现有译文。
+升级会先备份旧版随附的分散词典至 `%LOCALAPPDATA%\JangaFXChinese\EmberGen\dictionary-backups`，再移出加载目录；自建词典保留。
 安装后的词典位于 `ChineseLauncher\translations`，加载文件名以 `_zh.json` 结尾的 UTF-8 JSON 文件。
 新增或修改词典后需要重新启动中文版本。各文件按名称顺序加载，后加载的非空译文覆盖同名词条。
 格式错误的文件会跳过并记入日志；空译文不会替换原文。

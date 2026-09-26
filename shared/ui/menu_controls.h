@@ -6,7 +6,7 @@
 #include <string>
 #include <algorithm>
 
-namespace EmberGenMenuControls {
+namespace JangaFXMenuControls {
 inline HINSTANCE module = nullptr;
 inline HWND host = nullptr;
 inline HCURSOR handCursor = nullptr;

@@ -70,6 +70,8 @@ begin
   Result := InstallRoot + '\.inno\install-state.ini';
 end;
 
+#include "..\..\..\shared\installer\dictionary_migration.iss"
+
 function AssociationId: String;
 begin
   Result := '{#Product}Chinese.Project';
@@ -203,6 +205,7 @@ begin
   if CurStep = ssPostInstall then begin
     if not SetIniString('Install', 'Owner', '{#Product}Chinese.Inno', StateFile) then
       RaiseException('无法写入安装记录。');
+    MigrateLegacyDictionaries('{#Product}');
     InstallFileAssociation;
   end;
 end;

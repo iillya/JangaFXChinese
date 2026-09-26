@@ -19,7 +19,7 @@
 
 本轮隐藏窗口诊断启动未获得有效绘制样本，不能据此认定实时界面无遗漏。此次验证为词典加载、旧译文保留和安装包一致性检查，尚不代替用户可见界面的完整回归。
 
-新增内容存放在各产品 `source/dictionaries/dictionary_coverage_zh.json`。全部旧键和旧译文保留，既有词典中的上下文差异也未被覆盖。`Key`、`Power`、`Release` 等多义文本没有仅凭同名自动套用其他产品的译法。
+新增内容最初存放在各产品 `source/dictionaries/dictionary_coverage_zh.json`，本日后续统一合入各产品唯一正式文件 `dictionary_zh.json`，包括下文提到的枚举和帮助补词。全部旧键和旧译文保留，既有词典中的上下文差异也未被覆盖。`Key`、`Power`、`Release` 等多义文本没有仅凭同名自动套用其他产品的译法。
 
 典型补入内容：
 

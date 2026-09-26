@@ -6,6 +6,7 @@ script does no translation; it checks current host inventories and placeholders.
 import json
 import re
 from pathlib import Path
+from formal_dictionary import save_dictionary
 
 ROOT = Path(__file__).resolve().parents[1]
 PRODUCTS = ('GeoGen', 'IlluGen', 'LiquiGen')
@@ -24,7 +25,7 @@ def verified(source, translated, inventory):
 def write(path, name, entries):
     path.parent.mkdir(parents=True, exist_ok=True)
     data = {'id': name, 'language': 'zh-CN', 'translations': dict(sorted(entries.items()))}
-    path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
+    save_dictionary(path, data)
 
 
 def main():

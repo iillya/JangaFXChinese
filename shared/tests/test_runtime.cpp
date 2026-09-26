@@ -53,7 +53,7 @@ int wmain(int argc, wchar_t** argv) {
                                      "font_records=13", "fonts_patched=1",
                                      "translations_loaded=1",
                                      "detour_status=0", "module_pinned=1",
-                                     "wrap_hook=1", "text_widget_hook=1", "font_restore=-1",
+                                     "wrap_hook=1", "text_widget_hook=1", "menu_hook=1", "font_restore=-1",
                                      "font_hooks=1", "share_fonts=1", "lazy_ascii=1", "glyph_cache=1",
                                      "reuse_outlines=1", "reuse_pixel_size=1", "fuzzy_enabled=1"})
             assert(summary.find(expected) != std::string::npos);

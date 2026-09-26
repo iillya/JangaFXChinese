@@ -1,4 +1,4 @@
-// Included inside EmberGenMenuControls; state belongs only to our modal dialog.
+// Included inside JangaFXMenuControls; state belongs only to our modal dialog.
 inline WORD pendingShortcut = VK_F3;
 inline bool listening = false;
 inline UINT heldCaptureKey = 0;

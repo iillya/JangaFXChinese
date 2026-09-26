@@ -2,6 +2,7 @@
 
 import json
 from pathlib import Path
+from formal_dictionary import save_dictionary
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -16,14 +17,14 @@ def translations(path):
 def main():
     reviewed = {
         product: translations(
-            ROOT / product / 'source/dictionaries/dictionary_ui_zh.json')
+            ROOT / product / 'source/dictionaries/dictionary_zh.json')
         for product in PRODUCTS
     }
     for product in PRODUCTS:
         folder = ROOT / product / 'source/dictionaries'
         existing = {}
-        for path in list(folder.glob('dictionary_*_zh.json')) + list(
-                (ROOT / 'shared/dictionaries').glob('dictionary_*_zh.json')):
+        for path in list(folder.glob('*_zh.json')) + list(
+                (ROOT / 'shared/dictionaries').glob('*_zh.json')):
             if path.name != OUTPUT:
                 existing.update(translations(path))
         native = {
@@ -50,9 +51,7 @@ def main():
             'language': 'zh-CN',
             'translations': dict(sorted(reused.items())),
         }
-        (folder / OUTPUT).write_text(
-            json.dumps(payload, ensure_ascii=False, indent=2) + '\n',
-            encoding='utf-8')
+        save_dictionary(folder / OUTPUT, payload)
         print(product, 'exact UI reused:', len(reused),
               'conflicts:', len(conflicts))
 

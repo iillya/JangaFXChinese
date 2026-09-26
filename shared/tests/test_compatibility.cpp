@@ -1,5 +1,6 @@
 #include "../runtime/text_resolver.h"
 #include "../runtime/font_resolver.h"
+#include "../runtime/menu_resolver.h"
 #include <cassert>
 #include <cstring>
 #include <iostream>
@@ -21,6 +22,21 @@ int wmain(int argc, wchar_t** argv) {
         assert(exact.validImage && exact.matches == 1 && exact.address);
         const size_t functionOffset = static_cast<size_t>(exact.address - base);
         std::vector<unsigned char> image(base, base + size);
+        const auto menu = JangaFXCompatibility::resolveMenu(base, size, exact.address);
+        for (const auto* address : menu) assert(address);
+        for (const auto* address : menu) {
+            const size_t offset = static_cast<size_t>(address - base);
+            image[offset + 8] ^= 0x5a;
+            assert(!JangaFXCompatibility::resolveMenu(image.data(), size, image.data()+functionOffset)[0]);
+            image[offset + 8] ^= 0x5a;
+        }
+        const auto edge = JangaFXMenuProfile::dependencies[0];
+        const size_t menuOffset = static_cast<size_t>(menu[edge.source] - base);
+        image[menuOffset + edge.displacement] ^= 4;
+        assert(!JangaFXCompatibility::resolveMenu(image.data(), size, image.data()+functionOffset)[0]);
+        image[menuOffset + edge.displacement] ^= 4;
+        assert(!JangaFXCompatibility::resolveMenu(base, 64, exact.address)[0]);
+        std::wcout << L"PASS: " << profile.product << L" complete native menu ABI/dependencies; mutation and wrong branch rejected\n";
         const auto fonts = JangaFXCompatibility::resolveFonts(base, size, exact.address);
         assert(fonts.lookup && fonts.init && fonts.load && fonts.render && fonts.setSize && fonts.request);
         assert(fonts.prefillCaller && fonts.measureCaller && fonts.renderCaller);

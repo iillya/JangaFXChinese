@@ -35,7 +35,7 @@ if not errorlevel 0 exit /b 1
 lib /nologo /OUT:"%OBJ%\detours.lib" "%OBJ%\detours\*.obj"
 if errorlevel 1 exit /b 1
 if not errorlevel 0 exit /b 1
-rc /nologo /fo "%OBJ%\menu_controls.res" "%SRC%\ui\menu_controls.rc"
+rc /nologo /fo "%OBJ%\menu_controls.res" "%ROOT%\..\shared\ui\menu_controls.rc"
 if errorlevel 1 exit /b 1
 if not errorlevel 0 exit /b 1
 set "PROFILE_DEFINE="

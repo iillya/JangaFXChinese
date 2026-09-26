@@ -193,6 +193,7 @@ end;
 
 #include "cleanup.iss"
 #include "file_association.iss"
+#include "../../../shared/installer/dictionary_migration.iss"
 
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
@@ -208,6 +209,7 @@ begin
     BackupExistingPayload;
   end;
   if CurStep = ssPostInstall then begin
+    MigrateLegacyDictionaries('EmberGen');
     DeleteIniSection('Hashes', StateFile);
     if not SetIniString('Install', 'Owner', '{#ProductId}', StateFile) then
       RaiseException('文件已安装，但安装记录无法保存；请保留日志并重新运行安装器。');
