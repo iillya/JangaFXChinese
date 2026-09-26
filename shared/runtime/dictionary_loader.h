@@ -12,6 +12,16 @@ struct LoadResult {
     unsigned loaded = 0, rejected = 0;
     bool directoryAvailable = false;
 };
+inline bool dictionaryFilename(const std::wstring& name) noexcept {
+    constexpr wchar_t suffix[] = L"_zh.json";
+    if (name.size() < 8) return false;
+    for (size_t i = 0; i < 8; ++i) {
+        const auto c = name[name.size() - 8 + i];
+        const auto lower = c >= L'A' && c <= L'Z' ? c + (L'a' - L'A') : c;
+        if (lower != suffix[i]) return false;
+    }
+    return true; // Same ASCII case-insensitive suffix discovery as Windows glob.
+}
 // Read once at startup. Never poll dictionaries from the rendering path.
 // Invalid/unreadable files are isolated, and blank translations retain English.
 inline LoadResult load(const std::filesystem::path& directory) {
@@ -21,7 +31,7 @@ inline LoadResult load(const std::filesystem::path& directory) {
     for (std::filesystem::directory_iterator it(directory, error), end;
          !error && it != end; it.increment(error)) {
         const auto name = it->path().filename().wstring();
-        if (name.size() < 8 || name.compare(name.size() - 8, 8, L"_zh.json") != 0) continue;
+        if (!dictionaryFilename(name)) continue;
         std::error_code statusError;
         if (it->is_regular_file(statusError)) files.push_back(it->path());
         else if (statusError) ++result.rejected;

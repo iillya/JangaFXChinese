@@ -73,14 +73,16 @@ void dictionaries() {
     std::ofstream(folder / "a_zh.json") << R"({"translations":{"Shape":"first","Help":"retained"}})";
     std::ofstream(folder / "b_zh.json") << R"({"translations":{"Shape":"second","Help":""}})";
     std::ofstream(folder / "c_zh.json") << R"({"translations":{"Shape":"incomplete"},)";
+    std::ofstream(folder / "custom_ZH.JSON") << R"({"translations":{"Custom":"retained uppercase filename"}})";
     std::ofstream(folder / "ignore.candidate.json") << R"({"translations":{"Shape":"candidate"}})";
     std::filesystem::create_directory(folder / "directory_zh.json");
     const auto result = JangaFXDictionary::load(folder);
-    assert(result.directoryAvailable && result.loaded == 2 && result.rejected == 1);
+    assert(result.directoryAvailable && result.loaded == 3 && result.rejected == 1);
+    assert(result.document.translations.at("Custom") == "retained uppercase filename");
     assert(result.document.translations.at("Shape") == "second");
     assert(result.document.translations.at("Help") == "retained");
     assert(!JangaFXDictionary::load(folder / "missing").directoryAvailable);
-    for (const auto* name : {"a_zh.json", "b_zh.json", "c_zh.json", "ignore.candidate.json"})
+    for (const auto* name : {"a_zh.json", "b_zh.json", "c_zh.json", "custom_ZH.JSON", "ignore.candidate.json"})
         assert(std::filesystem::remove(folder / name));
     assert(std::filesystem::remove(folder / "directory_zh.json"));
     assert(std::filesystem::remove(folder));
