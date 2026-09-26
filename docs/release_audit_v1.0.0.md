@@ -46,6 +46,8 @@
 
 ## 正式产物
 
+面向用户的统一下载为根 `dist/JangaFXChinese-v1.0.0-Setup.exe`，包含下面四个经验证的产品包。统一选择界面不替代各产品的安装、工程关联和卸载引擎；选择、目录和错误处理验证见 [整合记录](unified_installer_2026-09-26.md)。
+
 | 产品 | 安装包位置 | 加载词典 | 不同匹配词条 |
 | --- | --- | ---: | ---: |
 | EmberGen | `EmberGen/dist/EmberGenChinese-v1.0.0-Setup.exe` | 1 | 4,884 |

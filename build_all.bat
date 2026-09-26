@@ -67,4 +67,10 @@ if not errorlevel 0 exit /b 1
 python "%ROOT%tools\audit_release_dictionaries.py"
 if errorlevel 1 exit /b 1
 if not errorlevel 0 exit /b 1
+python "%ROOT%tools\build_suite_installer.py"
+if errorlevel 1 exit /b 1
+if not errorlevel 0 exit /b 1
+python "%ROOT%shared\tests\test_suite_installer.py"
+if errorlevel 1 exit /b 1
+if not errorlevel 0 exit /b 1
 exit /b 0
