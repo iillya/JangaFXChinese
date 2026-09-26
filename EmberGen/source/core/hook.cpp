@@ -5,25 +5,32 @@
 #include <psapi.h>
 #include "../compatibility/hook_resolver.h"
 #include "../compatibility/lazy_glyph.h"
+#include "../compatibility/outline_resolver.h"
+#include "../compatibility/pixel_size_resolver.h"
 #include <intrin.h>
 #include "runtime_support.h"
+#include "../../../shared/runtime/hook_transaction.h"
+#include "../../../shared/runtime/dictionary_loader.h"
+#include "../../../shared/runtime/display_lookup.h"
+#include "../../../shared/runtime/exception_report.h"
+#include "../../../shared/runtime/runtime_options.h"
 #include "performance_profile.h"
-#include "../text/layout_cache.h"
-#include "../text/render_cache.h"
+#include "../../../shared/text/layout_cache.h"
+#include "../../../shared/text/render_cache.h"
+#include "../../../shared/text/outline_reuse.h"
+#include "../../../shared/text/pixel_size_reuse.h"
 #include <algorithm>
 #include <unordered_map>
-#include "../text/dictionary_parser.h"
-#include "../text/display_templates.h"
-#include "../text/wrapped_display.h"
+#include "../../../shared/text/display_templates.h"
+#include "../../../shared/text/wrapped_display.h"
+#include "../../../shared/text/rich_display.h"
 #include <atomic>
 #include <filesystem>
 #include <fstream>
-#include <iterator>
 #include <mutex>
 #include <set>
 #include <string>
 #include <vector>
-#include "../third_party/detours/detours.h"
 #include "../ui/native_menu.h"
 
 namespace {
@@ -51,10 +58,53 @@ bool diagnosticsEnabled = false;
 std::atomic<bool> capturing{false};
 thread_local EmberGenChinese::LayoutCache layoutCache;
 EmberGenChinese::DisplayTemplates displayTemplates;
+JangaFXDisplay::Lookup displayLookup;
 std::atomic<unsigned long> translatedCalls{0}, replacedFonts{0}, missingGlyphs{0};
 thread_local bool translating = false;
 thread_local EmberGenChinese::TranslationCache translationCache;
 thread_local EmberGenChinese::ConversionGlyphCache conversionGlyphCache;
+using LoadOutline = int (*)(void*, unsigned, int);
+using RenderOutline = int (*)(void*, void*, unsigned);
+LoadOutline originalLoadOutline;
+RenderOutline renderOutline;
+const void* outlineMeasureCaller = nullptr;
+const void* outlineRenderCaller = nullptr;
+thread_local EmberGenChinese::OutlineReuse outlineReuse;
+using SetPixelSize = int (*)(void*, unsigned, unsigned);
+SetPixelSize originalSetPixelSize;
+const void* sizeRequest = nullptr;
+const void* primarySizeCaller = nullptr;
+const void* fallbackSizeCaller = nullptr;
+
+__declspec(noinline) int hookSetPixelSize(void* face, unsigned width, unsigned height) {
+    bool reused = false;
+    const int result = EmberGenChinese::setPixelSize(face, width, height, _ReturnAddress(),
+        primarySizeCaller, fallbackSizeCaller,
+        [&] { return originalSetPixelSize(face, width, height); },
+        [](void* candidate) {
+            return EmberGenChinese::replacementOutlineFace(candidate, regularFont.data(), boldFont.data()) &&
+                EmberGenChinese::usesSizeRequest(candidate, sizeRequest);
+        }, &reused);
+    if (reused) EmberGenProfile::pixelSizeReused();
+    return result;
+}
+
+__declspec(noinline) int hookLoadOutline(void* face, unsigned glyph, int flags) {
+    bool reused = false;
+    const int result = outlineReuse.get(face, glyph, flags, _ReturnAddress(),
+        outlineMeasureCaller, outlineRenderCaller,
+        [&] { return originalLoadOutline(face, glyph, flags); },
+        [&](void* slot) {
+            void* library = nullptr;
+            std::memcpy(&library, slot, sizeof(library));
+            return renderOutline(library, slot, 0);
+        },
+        [](void* candidate) {
+            return EmberGenChinese::replacementOutlineFace(candidate, regularFont.data(), boldFont.data());
+        }, &reused);
+    if (reused) EmberGenProfile::outlineReused();
+    return result;
+}
 #ifdef EMBERGEN_PROFILE_BUILD
 using GlyphBuild = void* (*)(void*, int, int, void*);
 GlyphBuild originalGlyphBuild;
@@ -124,6 +174,31 @@ unsigned char hookFontInit(void* renderer, const OdinString* path, const OdinStr
 std::mutex captureMutex;
 std::set<std::string> texts;
 std::atomic<unsigned long> calls{0};
+using ParseRichText = void (*)(void*, void*, void*);
+ParseRichText originalParseRichText;
+std::atomic<unsigned long> parserTranslations{0};
+void hookParseRichText(void* renderer, void* parser, void* context) {
+    if (parser && EmberGenChineseMenu::enabled.load(std::memory_order_relaxed)) {
+        const auto bytes = static_cast<const unsigned char*>(parser);
+        const auto data = *reinterpret_cast<const char* const*>(bytes + 0x28);
+        const auto length = *reinterpret_cast<const intptr_t*>(bytes + 0x30);
+        const auto cursor = *reinterpret_cast<const intptr_t*>(bytes + 0x38);
+        if (data && length >= 80 && length <= 16384 && cursor == 0) {
+            const std::string* found = nullptr;
+            try { found = displayLookup.stable(std::string_view(data, static_cast<size_t>(length)), translationCache); }
+            catch (...) {}
+            if (found) {
+                EmberGenChinese::parseTranslatedDisplay(parser, *found, [&](void* local) {
+                    originalParseRichText(renderer, local, context);
+                });
+                if (diagnosticsEnabled && capturing.load(std::memory_order_relaxed))
+                    parserTranslations.fetch_add(1, std::memory_order_relaxed);
+                return;
+            }
+        }
+    }
+    originalParseRichText(renderer, parser, context);
+}
 
 void* hookWrap(void* output, void* font, const EmberGenChinese::DisplayString* text,
                int width, void* allocator, void* context) {
@@ -131,13 +206,17 @@ void* hookWrap(void* output, void* font, const EmberGenChinese::DisplayString* t
     if (capture) wrapCalls.fetch_add(1, std::memory_order_relaxed);
     if (formatting || !EmberGenChineseMenu::enabled.load(std::memory_order_relaxed))
         return originalWrap(output, font, text, width, allocator, context);
-    const auto translated = EmberGenChinese::findWrappedTranslation(text, exactDictionary);
+    const std::string* translated = nullptr;
+    try {
+        if (text && text->data && text->size > 0 && text->size <= 16384)
+            translated = displayLookup.stable(std::string_view(text->data, static_cast<size_t>(text->size)), translationCache);
+    } catch (...) {}
     if (!translated) return originalWrap(output, font, text, width, allocator, context);
     const auto& match = *translated;
     EmberGenChinese::ScopedFlag translateGuard(translating), formatGuard(formatting);
     const EmberGenChinese::LinePlan* plan = nullptr;
     try {
-        if (width > 0) {
+        if (width > 0 && font && measureText) {
             uint32_t sizeBits = 0;
             std::memcpy(&sizeBits, static_cast<unsigned char*>(font) + 0xb0, sizeof(sizeBits));
             plan = &layoutCache.get(font, sizeBits, width, match, [&] {
@@ -162,14 +241,6 @@ void* hookWrap(void* output, void* font, const EmberGenChinese::DisplayString* t
     return result;
 }
 
-std::filesystem::path modulePath(HMODULE module) {
-    std::wstring path(32768, L'\0');
-    DWORD length = GetModuleFileNameW(module, path.data(), static_cast<DWORD>(path.size()));
-    if (!length || length >= path.size()) return {};
-    path.resize(length);
-    return path;
-}
-
 void hookConvert(void* font, const OdinString* text, void* context) {
     EmberGenChinese::ConversionGlyphCache::Scope glyphScope(conversionGlyphCache);
     const bool capture = diagnosticsEnabled && capturing.load(std::memory_order_relaxed);
@@ -190,21 +261,9 @@ void hookConvert(void* font, const OdinString* text, void* context) {
         try {
             EmberGenProfile::Scope profile(EmberGenProfile::Lookup);
             const std::string_view source(text->data, static_cast<size_t>(text->size));
-            const auto cached = translationCache.find(source);
-            if (cached.cached) {
-                EmberGenProfile::translationCacheHit();
-                translated = cached.translated; display = cached.text;
-            }
-            else {
-                const auto found = exactDictionary.find(source);
-                if (found != exactDictionary.end()) {
-                    display = *found->second; translated = true;
-                    translationCache.remember(source, found->second, nullptr);
-                } else if (displayTemplates.translate(source, generated)) {
-                    display = generated; translated = true;
-                    translationCache.remember(source, nullptr, &generated);
-                } else translationCache.remember(source, nullptr, nullptr);
-            }
+            const auto result = displayLookup.find(source, translationCache, generated);
+            if (result.cached) EmberGenProfile::translationCacheHit();
+            translated = result.translated; display = result.text;
         } catch (...) { /* Allocation failure must leave the original display intact. */ }
         if (translated && !display.empty()) {
             const OdinString replacement{display.data(), static_cast<intptr_t>(display.size())};
@@ -240,7 +299,10 @@ DWORD WINAPI worker(void*) noexcept {
     EmberGenChinese::StartupResult startup;
     auto fail = [&](unsigned code) { if (startup.code != 0) startup.code = code; return code; };
     try {
-        const auto folder = modulePath(self).parent_path();
+        const auto exceptionData = JangaFXPaths::environment(L"LOCALAPPDATA");
+        if (!exceptionData.empty())
+            JangaFXExceptions::initialize(std::filesystem::path(exceptionData) / L"JangaFXChinese" / L"EmberGen" / L"logs", self);
+        const auto folder = std::filesystem::path(JangaFXPaths::moduleFilename(self)).parent_path();
         const auto logs = EmberGenChinese::logDirectory();
         EmberGenProfile::initialize();
         // Text capture would distort timing and is excluded from performance runs.
@@ -259,31 +321,27 @@ DWORD WINAPI worker(void*) noexcept {
         // captures with the CJK replacement showed a large increase in cold
         // glyph work. Generate only requested characters; retain explicit 0
         // for comparison with native prefill without changing dictionaries.
-        wchar_t lazySetting[8]{};
-        const bool lazyRequested = !(GetEnvironmentVariableW(L"EMBERGEN_CHINESE_LAZY_GLYPHS", lazySetting, 8) == 1 &&
-                                     lazySetting[0] == L'0');
-        const auto lazyGlyph = lazyRequested ?
-            EmberGenCompatibility::resolveLazyGlyph(image, moduleInfo.SizeOfImage, resolved[1]) :
-            EmberGenCompatibility::LazyGlyph{};
+        const bool lazyRequested = JangaFXOptions::enabled(L"JANGAFX_CHINESE_LAZY_ASCII", L"EMBERGEN_CHINESE_LAZY_GLYPHS");
+        const auto verifiedLookup = EmberGenCompatibility::resolveLazyGlyph(image, moduleInfo.SizeOfImage, resolved[1]);
+        const auto glyphBody = EmberGenCompatibility::resolveGlyphBuild(image, moduleInfo.SizeOfImage, verifiedLookup);
+        const auto outlineAddresses = EmberGenCompatibility::resolveOutlineReuse(image, moduleInfo.SizeOfImage, glyphBody);
+        const auto sizeAddresses = EmberGenCompatibility::resolvePixelSizeReuse(image, moduleInfo.SizeOfImage,
+            verifiedLookup.function, compatibilityLog);
 #ifdef EMBERGEN_PROFILE_BUILD
-        const auto glyphBuildAddress = EmberGenProfile::enabled ? EmberGenCompatibility::resolveGlyphBuild(
-            image, moduleInfo.SizeOfImage,
-            EmberGenCompatibility::resolveLazyGlyph(image, moduleInfo.SizeOfImage, resolved[1])) : nullptr;
+        const auto glyphBuildAddress = EmberGenProfile::enabled ? glyphBody : nullptr;
 #endif
         if (!resolved[0] || !resolved[1]) {
             compatibilityLog << "core unavailable; no hooks installed\n";
             return fail(1);
         }
-        wchar_t sharingSetting[8]{};
-        shareReplacementFonts = !(GetEnvironmentVariableW(L"EMBERGEN_CHINESE_SHARE_FONTS", sharingSetting, 8) == 1 &&
-                                   sharingSetting[0] == L'0');
+        shareReplacementFonts = JangaFXOptions::enabled(L"JANGAFX_CHINESE_SHARE_FONTS", L"EMBERGEN_CHINESE_SHARE_FONTS");
         compatibilityLog << "shared_replacement_fonts=" << shareReplacementFonts << '\n';
         const bool wrapAvailable = resolved[2] && resolved[3];
         const bool menuAvailable = resolved[4] && resolved[5] && resolved[6] && resolved[7];
         compatibilityLog << "core=1 wrap=" << wrapAvailable << " menu=" << menuAvailable << '\n';
         compatibilityLog.flush();
-        wchar_t windows[32768]{};
-        if (!GetWindowsDirectoryW(windows, 32768)) return fail(7);
+        const auto windows = JangaFXPaths::windowsDirectory();
+        if (windows.empty()) return fail(7);
         auto readFont = [](const std::filesystem::path& path) {
             std::ifstream stream(path, std::ios::binary | std::ios::ate);
             const std::streamoff length = stream.tellg();
@@ -296,25 +354,12 @@ DWORD WINAPI worker(void*) noexcept {
         regularFont = readFont(std::filesystem::path(windows) / "Fonts/msyh.ttc");
         boldFont = readFont(std::filesystem::path(windows) / "Fonts/msyhbd.ttc");
         if (regularFont.empty() || boldFont.empty()) return fail(8);
-        std::vector<std::filesystem::path> files;
-        for (const auto& item : std::filesystem::directory_iterator(folder / "translations")) {
-            const auto name = item.path().filename().wstring();
-            if (item.is_regular_file() && name.size() >= 8 && name.substr(name.size()-8) == L"_zh.json")
-                files.push_back(item.path());
-        }
-        std::sort(files.begin(), files.end());
         {
-            EmberGenChineseJson::DictionaryDocument loaded;
-            for (const auto& file : files) {
-                std::ifstream stream(file, std::ios::binary);
-                std::string json((std::istreambuf_iterator<char>(stream)), {});
-                EmberGenChineseJson::DictionaryDocument parsed;
-                if (!EmberGenChineseJson::parseDictionaryDocument(json, parsed)) {
-                    compatibilityLog << "dictionary rejected: " << file.filename().u8string() << '\n';
-                    continue;
-                }
-                EmberGenChineseJson::mergeDictionaryDocument(loaded, parsed);
-            }
+            auto result = JangaFXDictionary::load(folder / L"translations");
+            compatibilityLog << "dictionaries_loaded=" << result.loaded
+                             << " dictionaries_rejected=" << result.rejected << '\n';
+            if (!result.directoryAvailable) return fail(9);
+            auto& loaded = result.document;
             dictionary = std::move(loaded.translations);
             // Exact translations can also contain reviewed dynamic placeholders.
             std::vector<std::pair<std::string, std::string>> ordered;
@@ -330,53 +375,74 @@ DWORD WINAPI worker(void*) noexcept {
         if (dictionary.empty() && displayTemplates.empty()) return fail(9);
         exactDictionary.reserve(dictionary.size());
         for (const auto& item : dictionary) exactDictionary.emplace(item.first, &item.second);
+        displayLookup.matching.options.enabled = JangaFXOptions::enabled(L"JANGAFX_CHINESE_FUZZY");
+        displayLookup.initialize(exactDictionary, displayTemplates);
+        compatibilityLog << "fuzzy_enabled=" << displayLookup.matching.options.enabled
+                         << " matching_conflicts=" << displayLookup.matching.conflicts() << '\n';
         EmberGenChineseMenu::initialize(self, resolved[4], resolved[5], resolved[6], resolved[7]);
         original = reinterpret_cast<Convert>(const_cast<unsigned char*>(resolved[0]));
         originalFontInit = reinterpret_cast<FontInit>(const_cast<unsigned char*>(resolved[1]));
         originalWrap = reinterpret_cast<EmberGenChinese::WrapText>(const_cast<unsigned char*>(resolved[2]));
         measureText = reinterpret_cast<MeasureText>(const_cast<unsigned char*>(resolved[3]));
-        LONG status = DetourTransactionBegin();
-        if (status != NO_ERROR) return fail(3);
-        status = DetourUpdateThread(GetCurrentThread());
-        if (status == NO_ERROR) status = DetourAttach(reinterpret_cast<PVOID*>(&original), hookConvert);
-        if (status == NO_ERROR) status = DetourAttach(reinterpret_cast<PVOID*>(&originalFontInit), hookFontInit);
-        if (status == NO_ERROR && wrapAvailable) status = DetourAttach(reinterpret_cast<PVOID*>(&originalWrap), hookWrap);
-        if (status == NO_ERROR && menuAvailable) status = DetourAttach(
-            reinterpret_cast<PVOID*>(&EmberGenChineseMenu::original), EmberGenChineseMenu::hook);
-        if (status != NO_ERROR) { DetourTransactionAbort(); return fail(4); }
-        if (DetourTransactionCommit() != NO_ERROR) return fail(5);
-        // Optional transaction: failure leaves the working translation intact.
-        bool lazyInstalled = false;
-        if (lazyGlyph.function) {
-            originalGlyph = reinterpret_cast<GlyphLookup>(const_cast<unsigned char*>(lazyGlyph.function));
-            prefillCaller = lazyGlyph.caller;
-            if (DetourTransactionBegin() == NO_ERROR) {
-                LONG optional = DetourUpdateThread(GetCurrentThread());
-                if (optional == NO_ERROR) optional = DetourAttach(reinterpret_cast<PVOID*>(&originalGlyph), hookGlyph);
-                if (optional == NO_ERROR) lazyInstalled = DetourTransactionCommit() == NO_ERROR;
-                else DetourTransactionAbort();
-            }
+        HMODULE pinned = nullptr;
+        if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_PIN,
+                                reinterpret_cast<LPCWSTR>(self), &pinned)) return fail(10);
+        const LONG status = JangaFXHooks::install({JangaFXHooks::bind(original, hookConvert),
+                                                 JangaFXHooks::bind(originalFontInit, hookFontInit)});
+        if (status != NO_ERROR) return fail(4);
+        const bool wrapInstalled = wrapAvailable &&
+            JangaFXHooks::install({JangaFXHooks::bind(originalWrap, hookWrap)}) == NO_ERROR;
+        const bool menuInstalled = menuAvailable &&
+            JangaFXHooks::install({JangaFXHooks::bind(EmberGenChineseMenu::original, EmberGenChineseMenu::hook)}) == NO_ERROR;
+        compatibilityLog << "wrap_hook=" << wrapInstalled << " menu_hook=" << menuInstalled << '\n';
+        const auto parserAddress = EmberGenCompatibility::scanParser(image, moduleInfo.SizeOfImage, compatibilityLog);
+        bool parserInstalled = false;
+        if (parserAddress) {
+            originalParseRichText = reinterpret_cast<ParseRichText>(const_cast<unsigned char*>(parserAddress));
+            parserInstalled = JangaFXHooks::install({JangaFXHooks::bind(originalParseRichText, hookParseRichText)}) == NO_ERROR;
         }
-        compatibilityLog << "lazy_ascii_requested=" << lazyRequested << " lazy_ascii_prefill=" << lazyInstalled << '\n';
+        compatibilityLog << "rich_text_parser_hook=" << parserInstalled << '\n';
+        // Optional transaction: failure leaves the working translation intact.
+        bool glyphInstalled = false;
+        if (verifiedLookup.function) {
+            originalGlyph = reinterpret_cast<GlyphLookup>(const_cast<unsigned char*>(verifiedLookup.function));
+            prefillCaller = lazyRequested ? verifiedLookup.caller : nullptr;
+            glyphInstalled = JangaFXHooks::install({JangaFXHooks::bind(originalGlyph, hookGlyph)}) == NO_ERROR;
+        }
+        compatibilityLog << "glyph_cache=" << glyphInstalled << " lazy_ascii_requested=" << lazyRequested
+                         << " lazy_ascii_prefill=" << (glyphInstalled && prefillCaller) << '\n';
+        bool outlineInstalled = false;
+        const bool outlineRequested = JangaFXOptions::enabled(L"JANGAFX_CHINESE_REUSE_OUTLINES", L"EMBERGEN_CHINESE_REUSE_OUTLINES");
+        if (outlineRequested && outlineAddresses.load) {
+            originalLoadOutline = reinterpret_cast<LoadOutline>(const_cast<unsigned char*>(outlineAddresses.load));
+            renderOutline = reinterpret_cast<RenderOutline>(const_cast<unsigned char*>(outlineAddresses.render));
+            outlineMeasureCaller = outlineAddresses.measureCaller;
+            outlineRenderCaller = outlineAddresses.renderCaller;
+            outlineInstalled = JangaFXHooks::install({JangaFXHooks::bind(originalLoadOutline, hookLoadOutline)}) == NO_ERROR;
+        }
+        compatibilityLog << "reuse_outlines_requested=" << outlineRequested << " reuse_outlines_hook=" << outlineInstalled << '\n';
+        bool sizeInstalled = false;
+        const bool sizeRequested = JangaFXOptions::enabled(L"JANGAFX_CHINESE_REUSE_PIXEL_SIZE", L"EMBERGEN_CHINESE_REUSE_PIXEL_SIZE");
+        if (sizeRequested && sizeAddresses.set && outlineAddresses.load) {
+            originalSetPixelSize = reinterpret_cast<SetPixelSize>(const_cast<unsigned char*>(sizeAddresses.set));
+            sizeRequest = sizeAddresses.request;
+            primarySizeCaller = sizeAddresses.primaryCaller;
+            fallbackSizeCaller = sizeAddresses.fallbackCaller;
+            sizeInstalled = JangaFXHooks::install({JangaFXHooks::bind(originalSetPixelSize, hookSetPixelSize)}) == NO_ERROR;
+        }
+        compatibilityLog << "reuse_pixel_size_requested=" << sizeRequested << " reuse_pixel_size_hook=" << sizeInstalled << '\n';
 #ifdef EMBERGEN_PROFILE_BUILD
-        EmberGenProfile::glyphLookupAvailable = lazyInstalled;
+        EmberGenProfile::glyphLookupAvailable = glyphInstalled;
         bool buildProfileInstalled = false;
         if (glyphBuildAddress) {
             originalGlyphBuild = reinterpret_cast<GlyphBuild>(const_cast<unsigned char*>(glyphBuildAddress));
-            if (DetourTransactionBegin() == NO_ERROR) {
-                LONG optional = DetourUpdateThread(GetCurrentThread());
-                if (optional == NO_ERROR) optional = DetourAttach(reinterpret_cast<PVOID*>(&originalGlyphBuild), hookGlyphBuild);
-                if (optional == NO_ERROR) buildProfileInstalled = DetourTransactionCommit() == NO_ERROR;
-                else DetourTransactionAbort();
-            }
+            buildProfileInstalled = JangaFXHooks::install({JangaFXHooks::bind(originalGlyphBuild, hookGlyphBuild)}) == NO_ERROR;
         }
         compatibilityLog << "glyph_build_profile=" << buildProfileInstalled << '\n';
         EmberGenProfile::glyphBuildAvailable = buildProfileInstalled;
 #endif
         compatibilityLog.flush();
-        HMODULE pinned = nullptr;
-        if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_PIN,
-                                reinterpret_cast<LPCWSTR>(self), &pinned)) return fail(10);
+
         startup.code = 0;
         startup.publish(); // Publish before optional, bounded diagnostics keep the worker alive.
         compatibilityLog.close();
@@ -394,7 +460,8 @@ DWORD WINAPI worker(void*) noexcept {
             << ",\"replaced_fonts\":" << replacedFonts.load()
             << ",\"wrap_calls\":" << wrapCalls.load()
             << ",\"wrap_translated\":" << wrapTranslated.load()
-            << ",\"missing_glyphs\":" << missingGlyphs.load() << ",\"translations\":{";
+            << ",\"missing_glyphs\":" << missingGlyphs.load()
+            << ",\"parser_translations\":" << parserTranslations.load() << ",\"translations\":{";
         bool first = true;
         for (const auto& text : texts) {
             if (!first) out << ',';

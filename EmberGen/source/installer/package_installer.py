@@ -30,7 +30,14 @@ def pascal_string(value):
 def payload_entries(runtime_dir=None):
     cfg = json.loads((HERE / 'installer_product.json').read_text(encoding='utf-8'))
     entries = []
-    for name, relative in cfg['payload'].items():
+    payload = dict(cfg['payload'])
+    for dictionary in sorted((ROOT / 'source/dictionaries').glob('*_zh.json')):
+        name = 'translations/' + dictionary.name
+        relative = dictionary.relative_to(ROOT).as_posix()
+        if name in payload and payload[name] != relative:
+            raise ValueError(f'Conflicting dictionary payload: {name}')
+        payload[name] = relative
+    for name, relative in payload.items():
         if not re.fullmatch(r'[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)*', name) or '..' in name.split('/'):
             raise ValueError('Unsafe payload destination')
         source = ROOT / relative
@@ -107,6 +114,10 @@ def main():
         release_name = f"{cfg['id']}-v{args.version}-Setup.exe"
         destination = target / (compiled_name if args.test_mode else release_name)
         os.replace(stage / compiled_name, destination)
+        # A sandbox build can leave Inno's temporary owner-only DACL on the
+        # moved file. Restore normal access inherited from the release folder.
+        subprocess.run(['icacls', str(destination), '/inheritance:e'],
+                       check=True, stdout=subprocess.DEVNULL)
     manifest = {'version': args.version, 'test_mode': args.test_mode, 'installer': str(destination),
                 'sha256': hashlib.sha256(destination.read_bytes()).hexdigest(),
                 'payload': [{'name': name, 'sha256': digest} for name, _, digest in entries]}

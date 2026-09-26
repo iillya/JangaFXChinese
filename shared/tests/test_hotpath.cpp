@@ -8,6 +8,19 @@ namespace {
 unsigned nativeCalls = 0;
 bool throwNative = false;
 std::string lastText;
+std::array<unsigned char, 0x180> createdFont{};
+unsigned fontCreations = 0;
+unsigned char nativeInit(void*, const NativeString* path, const NativeString* name, intptr_t,
+                         const NativeString*, void** output, void*) {
+    ++fontCreations;
+    assert(std::string_view(path->data, static_cast<size_t>(path->size)) ==
+           EmberGenChinese::replacementFontKey(EmberGenChinese::ReplacementFont::Regular));
+    assert(path->data == name->data && initializingReplacementFont);
+    std::memcpy(createdFont.data()+0x28, path, sizeof(*path));
+    std::memcpy(createdFont.data()+0x38, name, sizeof(*name));
+    *output = createdFont.data();
+    return 1;
+}
 
 void nativeConvert(void*, const NativeString* text, unsigned, void*) {
     ++nativeCalls;
@@ -17,10 +30,28 @@ void nativeConvert(void*, const NativeString* text, unsigned, void*) {
 }
 
 int main() {
+    originalFontInit = nativeInit;
+    regularFont.assign(4, 'x'); boldFont.assign(5, 'y');
+    const NativeString originalPath{"Roboto-Medium.ttf",17}, originalName{"Roboto-Medium.ttf",17};
+    const NativeString bytes{regularFont.data(), static_cast<intptr_t>(regularFont.size())};
+    void* font = nullptr;
+    assert(hookFontInit(nullptr, &originalPath, &originalName, 18, &bytes, &font, nullptr) == 1);
+    NativeString storedPath{}, storedName{};
+    std::memcpy(&storedPath, static_cast<unsigned char*>(font)+0x28, sizeof(storedPath));
+    std::memcpy(&storedName, static_cast<unsigned char*>(font)+0x38, sizeof(storedName));
+    assert(storedPath.data == originalPath.data && storedPath.size == originalPath.size);
+    assert(storedName.data == originalName.data && storedName.size == originalName.size);
+    // Replay the verified native outer cache's name comparison. A repeated
+    // request must find this logical font, without invoking init again.
+    assert(std::string_view(storedName.data, static_cast<size_t>(storedName.size)) ==
+           std::string_view(originalName.data, static_cast<size_t>(originalName.size)));
+    assert(fontCreations == 1 && !initializingReplacementFont);
+    std::cout << "PASS: shared face key preserves native logical font lookup identity\n";
     originalConvert = nativeConvert;
     dictionary.emplace("Node", "节点");
     const auto entry = dictionary.find("Node");
     exactIndex.emplace(entry->first, &entry->second);
+    displayLookup.initialize(exactIndex, templates);
     const NativeString source{"Node", 4};
     const auto started = std::chrono::steady_clock::now();
     for (unsigned i = 0; i < 100000; ++i)

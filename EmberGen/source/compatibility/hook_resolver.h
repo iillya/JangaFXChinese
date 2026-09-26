@@ -27,8 +27,46 @@ inline uint64_t fingerprint(const unsigned char* code, const Profile& profile) {
 }
 }
 #include "hook_profiles.h"
+#include "parser_profile.h"
 namespace EmberGenCompatibility {
 using Addresses = std::array<const unsigned char*, sizeof(profiles) / sizeof(Profile)>;
+inline const unsigned char* scanBody(const unsigned char* base, size_t size, const Profile& profile, std::ostream& log) {
+    if (profile.size < 8) return nullptr;
+    if (!base || size < sizeof(IMAGE_DOS_HEADER)) return nullptr;
+    const auto dos = reinterpret_cast<const IMAGE_DOS_HEADER*>(base);
+    if (dos->e_magic != IMAGE_DOS_SIGNATURE || dos->e_lfanew < 0 ||
+        static_cast<size_t>(dos->e_lfanew) + sizeof(IMAGE_NT_HEADERS64) > size) return nullptr;
+    const auto nt = reinterpret_cast<const IMAGE_NT_HEADERS64*>(base + dos->e_lfanew);
+    if (nt->Signature != IMAGE_NT_SIGNATURE || nt->FileHeader.Machine != IMAGE_FILE_MACHINE_AMD64 ||
+        nt->OptionalHeader.Magic != IMAGE_NT_OPTIONAL_HDR64_MAGIC ||
+        nt->FileHeader.SizeOfOptionalHeader != sizeof(IMAGE_OPTIONAL_HEADER64) ||
+        nt->OptionalHeader.SizeOfImage != size) return nullptr;
+    const size_t table = static_cast<size_t>(dos->e_lfanew) + sizeof(IMAGE_NT_HEADERS64);
+    if (table + nt->FileHeader.NumberOfSections * sizeof(IMAGE_SECTION_HEADER) > size) return nullptr;
+    const auto sections = reinterpret_cast<const IMAGE_SECTION_HEADER*>(base + table);
+    const unsigned char* match = nullptr;
+    unsigned count = 0;
+    for (unsigned s = 0; s < nt->FileHeader.NumberOfSections; ++s) {
+        const auto& section = sections[s];
+        if (!(section.Characteristics & IMAGE_SCN_MEM_EXECUTE)) continue;
+        const size_t start = section.VirtualAddress, length = section.Misc.VirtualSize;
+        if (start > size || length > size - start) return nullptr;
+        for (size_t offset = 0; offset + profile.size <= length; ++offset) {
+            uint64_t prefix;
+            std::memcpy(&prefix, base + start + offset, sizeof(prefix));
+            if (prefix != profile.prefix) continue;
+            const auto code = base + start + offset;
+            if (fingerprint(code, profile) != profile.fingerprint) continue;
+            match = code;
+            ++count;
+        }
+    }
+    log << profile.name << " matches=" << count << '\n';
+    return count == 1 ? match : nullptr;
+}
+inline const unsigned char* scanParser(const unsigned char* base, size_t size, std::ostream& log) {
+    return scanBody(base, size, parserProfile, log);
+}
 inline Addresses scan(const unsigned char* base, size_t size, std::ostream& log) {
     Addresses addresses{};
     if (!base || size < sizeof(IMAGE_DOS_HEADER)) return addresses;
@@ -38,7 +76,8 @@ inline Addresses scan(const unsigned char* base, size_t size, std::ostream& log)
     const auto nt = reinterpret_cast<const IMAGE_NT_HEADERS64*>(base + dos->e_lfanew);
     if (nt->Signature != IMAGE_NT_SIGNATURE || nt->FileHeader.Machine != IMAGE_FILE_MACHINE_AMD64 ||
         nt->OptionalHeader.Magic != IMAGE_NT_OPTIONAL_HDR64_MAGIC ||
-        nt->FileHeader.SizeOfOptionalHeader != sizeof(IMAGE_OPTIONAL_HEADER64)) return addresses;
+        nt->FileHeader.SizeOfOptionalHeader != sizeof(IMAGE_OPTIONAL_HEADER64) ||
+        nt->OptionalHeader.SizeOfImage != size) return addresses;
     const size_t table = static_cast<size_t>(dos->e_lfanew) + sizeof(IMAGE_NT_HEADERS64);
     if (table + nt->FileHeader.NumberOfSections * sizeof(IMAGE_SECTION_HEADER) > size) return addresses;
     const auto sections = reinterpret_cast<const IMAGE_SECTION_HEADER*>(base + table);

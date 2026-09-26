@@ -1,9 +1,12 @@
-#include "../text/display_templates.h"
-#include "../text/dictionary_parser.h"
-#include "../text/wrapped_display.h"
-#include "../text/layout_cache.h"
-#include "../text/render_cache.h"
+#include "../../../shared/text/display_templates.h"
+#include "../../../shared/text/dictionary_parser.h"
+#include "../../../shared/text/wrapped_display.h"
+#include "../../../shared/text/layout_cache.h"
+#include "../../../shared/text/render_cache.h"
+#include "../../../shared/text/outline_reuse.h"
+#include "../../../shared/text/pixel_size_reuse.h"
 #include <cassert>
+#include "../../../shared/text/rich_display.h"
 #include <filesystem>
 #include <fstream>
 #include <iostream>
@@ -12,6 +15,98 @@
 #include <list>
 
 namespace {
+void testPixelSizeReuse() {
+    using namespace EmberGenChinese;
+    std::array<unsigned char,0xa8> face{};
+    std::array<unsigned char,0x40> active{};
+    void* facePtr = face.data(); void* sizePtr = active.data();
+    unsigned flags = 1; unsigned short units = 2048, ppem = 18;
+    int32_t scale = 36864;
+    std::memcpy(face.data()+8,&flags,4);
+    std::memcpy(face.data()+0x68,&units,2);
+    std::memcpy(face.data()+0x80,&sizePtr,sizeof(sizePtr));
+    std::memcpy(active.data(),&facePtr,sizeof(facePtr));
+    std::memcpy(active.data()+0x18,&ppem,2); std::memcpy(active.data()+0x1a,&ppem,2);
+    std::memcpy(active.data()+0x1c,&scale,4); std::memcpy(active.data()+0x20,&scale,4);
+    int primary = 0, fallback = 0, unrelated = 0;
+    bool hit = false, allowed = true; unsigned calls = 0;
+    auto run = [&](const void* caller, unsigned width=0, unsigned height=18) {
+        return setPixelSize(face.data(),width,height,caller,&primary,&fallback,
+            [&] { ++calls; return 7; },[&](void*) { return allowed; },&hit);
+    };
+    assert(run(&primary)==0 && hit && calls==0);
+    assert(run(&fallback)==0 && hit && calls==0);
+    assert(run(&unrelated)==7 && !hit && calls==1);
+    assert(run(&primary,0,19)==7 && !hit); // A real size change reaches native code.
+    assert(run(&primary,18,18)==0 && hit);
+    assert(run(&primary,19,18)==7 && !hit);
+    assert(run(&primary,0,0)==7 && !hit);
+    assert(run(&primary,0,65536)==7 && !hit);
+    allowed=false; assert(run(&primary)==7 && !hit); allowed=true;
+    for (unsigned excluded : {0u,3u,257u,16385u,131073u}) {
+        std::memcpy(face.data()+8,&excluded,4); assert(run(&primary)==7 && !hit);
+    }
+    std::memcpy(face.data()+8,&flags,4);
+    scale=40000; std::memcpy(active.data()+0x20,&scale,4);
+    assert(run(&primary)==7 && !hit); // Equal ppem is insufficient: nominal scale must also match.
+    scale=36864; std::memcpy(active.data()+0x20,&scale,4);
+    void* otherOwner=&unrelated; std::memcpy(active.data(),&otherOwner,sizeof(otherOwner));
+    assert(run(&primary)==7 && !hit);
+    assert(!sameNominalPixelSize(nullptr,0,18));
+    std::cout << "PASS: pixel size reuse checks live size/scales; actual changes, fonts and unrelated calls preserve native behavior\n";
+}
+void testOutlineReuse() {
+    using namespace EmberGenChinese;
+    std::array<unsigned char, 0xa8> face{};
+    std::array<unsigned char, 0x68> slot{};
+    std::array<unsigned char, 8> stream{};
+    const char font[] = "fixture";
+    const char* data = font;
+    void* slotAddress = slot.data(); void* streamAddress = stream.data();
+    std::memcpy(face.data() + 0x78, &slotAddress, sizeof(slotAddress));
+    std::memcpy(face.data() + 0xa0, &streamAddress, sizeof(streamAddress));
+    std::memcpy(stream.data(), &data, sizeof(data));
+    const unsigned index = 23, outline = 0x6f75746c;
+    std::memcpy(slot.data() + 0x18, &index, 4);
+    std::memcpy(slot.data() + 0x60, &outline, 4);
+    OutlineReuse cache;
+    int first = 0, second = 0, other = 0;
+    unsigned loads = 0, renders = 0;
+    int loadError = 0, renderError = 0;
+    bool hit = false;
+    auto invoke = [&](const void* caller, unsigned glyph = 23, int flags = 0) {
+        return cache.get(face.data(), glyph, flags, caller, &first, &second,
+            [&] { ++loads; return loadError; },
+            [&](void* value) { assert(value == slot.data()); ++renders; return renderError; },
+            [&](void* value) { return replacementOutlineFace(value, font, nullptr); }, &hit);
+    };
+    assert(invoke(&first) == 0 && loads == 1 && !hit);
+    assert(invoke(&second, index, 0x100004) == 0 && loads == 1 && renders == 1 && hit);
+    assert(invoke(&second, index, 0x100004) == 0 && loads == 2 && !hit); // Consume once.
+    invoke(&first); invoke(&other); invoke(&second,index,0x100004);
+    assert(loads == 5 && renders == 1 && !hit); // Intervening load cancels it.
+    invoke(&first); invoke(&second,index+1,0x100004);
+    assert(loads == 7 && renders == 1 && !hit);
+    invoke(&first); invoke(&second,index,4);
+    assert(loads == 9 && renders == 1 && !hit); // Exact host flag contract.
+    loadError = 7; invoke(&first); loadError = 0; invoke(&second,index,0x100004);
+    assert(loads == 11 && renders == 1 && !hit);
+    renderError = 7; invoke(&first); invoke(&second,index,0x100004);
+    assert(loads == 13 && renders == 2 && !hit); // Native load fallback on render error.
+    renderError = 0;
+    for (unsigned flags : {1u << 14,1u << 17}) {
+        std::memcpy(face.data() + 8, &flags, 4);
+        assert(!replacementOutlineFace(face.data(),font,nullptr));
+        invoke(&first); invoke(&second,index,0x100004); assert(!hit);
+    }
+    const unsigned flags = 0; std::memcpy(face.data()+8,&flags,4);
+    assert(!replacementOutlineFace(face.data(),"other font",nullptr));
+    invoke(&first);
+    const unsigned bitmap = 0x62697473; std::memcpy(slot.data()+0x60,&bitmap,4);
+    invoke(&second,index,0x100004); assert(!hit);
+    assert(!replacementOutlineFace(nullptr,font,nullptr));
+    std::cout << "PASS: adjacent outline reuse; unrelated calls, flags, missing outlines, color fonts and native failures fall back\n";
+}
 void testRenderCaches() {
     using namespace EmberGenChinese;
     TranslationCache cache;
@@ -32,7 +127,8 @@ void testRenderCaches() {
     }
     cache.remember(collision, nullptr, nullptr);
     assert(!cache.find("Shape").cached); // Hash collisions must not translate another key.
-    assert(!cache.find(std::string(129, 'x')).cached);
+    assert(!cache.find(std::string(257, 'x')).cached);
+    assert(EmberGenChinese::TranslationCache::accepts(std::string(256, 'x')));
     const std::string tooLong(385, 'x');
     cache.remember("large generated", nullptr, &tooLong);
     assert(!cache.find("large generated").cached);
@@ -204,23 +300,6 @@ void benchmarkGraphLayouts() {
 }
 void testWrapped() {
     using namespace EmberGenChinese;
-    const std::string source = "The type of the primitive used for this shape.";
-    const std::unordered_map<std::string, std::string> storage{
-        {source, "此形状所用的基础形状类型。"}, {"Empty", ""}};
-    TranslationIndex dictionary;
-    for (const auto& item : storage) dictionary.emplace(item.first, &item.second);
-    const DisplayString input{source.data(), static_cast<intptr_t>(source.size())};
-    const auto match = findWrappedTranslation(&input, dictionary);
-    assert(match && *match == "此形状所用的基础形状类型。");
-    assert(match == &storage.at(source)); // Returned slices need stable backing memory.
-    assert(input.data == source.data() && input.size == static_cast<intptr_t>(source.size()));
-    const DisplayString fragment{source.data(), 10};
-    assert(!findWrappedTranslation(&fragment, dictionary));
-    assert(!findWrappedTranslation(nullptr, dictionary));
-    const DisplayString invalid{source.data(), 16385};
-    assert(!findWrappedTranslation(&invalid, dictionary));
-    const DisplayString blank{"Empty", 5};
-    assert(!findWrappedTranslation(&blank, dictionary));
     const std::string shortTip = "关闭时忽略此形状。";
     const auto exactFit = planLines(shortTip, 162, [](std::string_view text) {
         return static_cast<float>(text.size() / 3) * 18.05f;
@@ -273,7 +352,39 @@ void testWrapped() {
 }
 }
 
+void testRichDisplay() {
+    using EmberGenChinese::DisplayString;
+    alignas(16) unsigned char parser[0x50]{};
+    const std::string english = "First paragraph.\nSecond paragraph.";
+    const std::string chinese = "第一段。\n第二段。";
+    const DisplayString source{english.data(), static_cast<intptr_t>(english.size())};
+    std::memcpy(parser + 0x28, &source, sizeof(source));
+    unsigned calls = 0;
+    EmberGenChinese::parseTranslatedDisplay(parser, chinese, [&](void* local) {
+        ++calls;
+        auto bytes = static_cast<unsigned char*>(local);
+        DisplayString input{};
+        std::memcpy(&input, bytes + 0x28, sizeof(input));
+        assert(std::string_view(input.data, static_cast<size_t>(input.size)) == chinese);
+        const intptr_t cursor = input.size;
+        const uint64_t style = 123;
+        std::memcpy(bytes + 0x38, &cursor, sizeof(cursor));
+        std::memcpy(bytes + 0x40, &style, sizeof(style));
+    });
+    DisplayString input{};
+    intptr_t cursor = 0;
+    uint64_t style = 0;
+    std::memcpy(&input, parser + 0x28, sizeof(input));
+    std::memcpy(&cursor, parser + 0x38, sizeof(cursor));
+    std::memcpy(&style, parser + 0x40, sizeof(style));
+    assert(calls == 1 && input.data == chinese.data() && cursor == input.size && style == 123);
+    assert(english == "First paragraph.\nSecond paragraph.");
+    std::cout << "PASS: rich display keeps input, cursor and styles consistent; source string unchanged\n";
+}
 int main(int argc, char** argv) {
+    testPixelSizeReuse();
+    testOutlineReuse();
+    testRichDisplay();
     testRenderCaches();
     testDictionaryParser();
     testWrapped();
@@ -281,6 +392,9 @@ int main(int argc, char** argv) {
     using EmberGenChinese::DisplayTemplates;
     DisplayTemplates matcher;
     assert(matcher.add("Frame: %d", "帧：%d"));
+    assert(matcher.add("Yaw: %.3f", "偏航角：%.3f"));
+    assert(!matcher.add("ID: %s", "编号：%s"));
+    assert(!matcher.add("X: %f", "X：%f"));
     assert(matcher.add("Position: %.3f m, %.3f m, %.3f m", "位置：%.3f m, %.3f m, %.3f m"));
     assert(matcher.add("The project \"%v\" was unable to load.\n\nError: %v", "无法加载工程“%v”。\n\n错误：%v"));
     assert(!matcher.add("%s", "%s"));
@@ -291,6 +405,8 @@ int main(int argc, char** argv) {
     std::string result;
     assert(matcher.translate("Frame: 123", result) && result == "帧：123");
     assert(!matcher.translate("Frame: abc", result));
+    assert(matcher.translate("Yaw: -12.500", result) && result == "偏航角：-12.500");
+    assert(!matcher.translate("Yaw: user text", result));
     assert(!matcher.translate("Frame: 1-2", result));
     assert(!EmberGenChinese::validCapture("1e+", 'f'));
     assert(EmberGenChinese::validCapture(" -1.2e+3 ", 'f'));

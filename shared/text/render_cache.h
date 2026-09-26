@@ -32,29 +32,78 @@ inline ReplacementFont replacementFont(std::string_view name) noexcept {
 // Direct-mapped entries have fixed storage; misses and collisions are harmless.
 class TranslationCache {
     struct Entry {
-        std::array<char, 128> source{};
+        std::array<char, 256> source{};
         std::array<char, 384> generated{};
         const std::string* stable = nullptr;
         size_t sourceSize = 0, generatedSize = 0;
         bool occupied = false, translated = false;
     };
     std::array<Entry, 256> entries{};
+    struct LongEntry {
+        std::string source, generated;
+        const std::string* stable = nullptr;
+        size_t bytes = 0;
+        bool translated = false;
+    };
+    std::array<LongEntry, 16> longEntries{};
+    size_t longBytes = 0;
 public:
-    struct Result { bool cached = false, translated = false; std::string_view text; };
-    static bool accepts(std::string_view source) noexcept { return !source.empty() && source.size() <= 128; }
+    static constexpr size_t maxSourceBytes = 16384;
+    static constexpr size_t maxLongBytes = 64 * 1024;
+    struct Result {
+        bool cached = false, translated = false;
+        std::string_view text;
+        const std::string* stable = nullptr;
+    };
+    static bool accepts(std::string_view source) noexcept { return !source.empty() && source.size() <= 256; }
     static size_t slot(std::string_view source) noexcept {
         return std::hash<std::string_view>{}(source) & 255;
     }
     Result find(std::string_view source) const noexcept {
-        if (!accepts(source)) return {};
+        if (source.empty() || source.size() > maxSourceBytes) return {};
+        if (!accepts(source)) {
+            const auto& entry = longEntries[slot(source) & 15];
+            if (source != entry.source) return {};
+            return {true, entry.translated, entry.stable ? std::string_view(*entry.stable) :
+                std::string_view(entry.generated), entry.stable};
+        }
         const auto& entry = entries[slot(source)];
         if (!entry.occupied || entry.sourceSize != source.size() ||
             std::memcmp(entry.source.data(), source.data(), source.size()) != 0) return {};
         return {true, entry.translated, entry.stable ? std::string_view(*entry.stable) :
-            std::string_view(entry.generated.data(), entry.generatedSize)};
+            std::string_view(entry.generated.data(), entry.generatedSize), entry.stable};
     }
     void remember(std::string_view source, const std::string* stable, const std::string* generated) noexcept {
-        if (!accepts(source) || (generated && generated->size() > 384)) return;
+        if (source.empty() || source.size() > maxSourceBytes) return;
+        if (!accepts(source)) {
+            // Own mutable UI buffers and cache long misses as well as hits.
+            // Allocate only on a miss, with a fixed total storage budget.
+            if (generated && generated->size() > maxSourceBytes) return;
+            try {
+                LongEntry next{std::string(source), generated ? *generated : std::string(),
+                    stable, 0, stable || generated};
+                next.bytes = next.source.capacity() + next.generated.capacity() + 2;
+                if (next.bytes > maxLongBytes) return;
+                auto& target = longEntries[slot(source) & 15];
+                auto release = [](LongEntry& entry) noexcept {
+                    LongEntry empty;
+                    entry.source.swap(empty.source);
+                    entry.generated.swap(empty.generated);
+                    entry.stable = nullptr; entry.bytes = 0; entry.translated = false;
+                };
+                longBytes -= target.bytes;
+                release(target);
+                for (auto& entry : longEntries) {
+                    if (longBytes + next.bytes <= maxLongBytes) break;
+                    longBytes -= entry.bytes;
+                    release(entry);
+                }
+                longBytes += next.bytes;
+                target = std::move(next);
+            } catch (...) { /* Cache allocation failure leaves native lookup available. */ }
+            return;
+        }
+        if (generated && generated->size() > 384) return;
         auto& entry = entries[slot(source)];
         std::memcpy(entry.source.data(), source.data(), source.size());
         entry.sourceSize = source.size(); entry.stable = stable;
@@ -62,6 +111,7 @@ public:
         if (generated) std::memcpy(entry.generated.data(), generated->data(), generated->size());
         entry.translated = stable || generated; entry.occupied = true;
     }
+    size_t longStorageBytes() const noexcept { return longBytes; }
 };
 
 // Native conversion retains its returned glyph pointers for drawing. Reuse

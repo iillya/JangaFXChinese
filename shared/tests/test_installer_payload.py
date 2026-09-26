@@ -31,11 +31,27 @@ def main():
             stage = Path(temporary)
             shutil.copy2(source / 'JangaFXChineseHook.dll', stage)
             shutil.copy2(source / f'{product}ChineseLauncher.exe', stage)
+            shutil.copy2(source / 'support.dll', stage)
             shutil.copytree(source / 'translations', stage / 'translations')
             hook = stage / 'JangaFXChineseHook.dll'
             hook.write_bytes(hook.read_bytes() + installer.DIAGNOSTIC_MARKER)
             rejects(product, stage, 'diagnostic hook')
             shutil.copy2(source / 'JangaFXChineseHook.dll', hook)
+            original_root = installer.ROOT
+            fixture = stage / 'fixture'
+            formal = fixture / product / 'source/dictionaries'
+            formal.mkdir(parents=True)
+            for path in (stage / 'translations').glob('*_zh.json'):
+                shutil.copy2(path, formal / path.name)
+            extra = stage / 'translations/custom_zh.json'
+            extra.write_text('{"translations":{"Custom":"自定义"}}', encoding='utf-8')
+            shutil.copy2(extra, formal / extra.name)
+            try:
+                installer.ROOT = fixture
+                installer.validate_payload(product, stage)
+            finally:
+                installer.ROOT = original_root
+                extra.unlink()
             dictionary = next((stage / 'translations').glob('*_zh.json'))
             dictionary.write_bytes(dictionary.read_bytes() + b' ')
             rejects(product, stage, 'stale staged dictionary')

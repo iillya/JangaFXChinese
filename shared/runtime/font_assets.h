@@ -32,7 +32,7 @@ inline bool inImage(const unsigned char* base, size_t imageSize,
 // Future host builds may embed a different revision of the same named font.
 // Validate its sfnt table directory instead of requiring today's exact length.
 inline bool validSfnt(const unsigned char* bytes, size_t size) noexcept {
-    if (size < 28 || size > 128 * 1024 * 1024) return false;
+    if (!bytes || size < 28 || size > 128 * 1024 * 1024) return false;
     const bool outline = bytes[0] == 0 && bytes[1] == 1 && bytes[2] == 0 && bytes[3] == 0;
     const bool opentype = std::memcmp(bytes, "OTTO", 4) == 0;
     if (!outline && !opentype) return false;
@@ -53,7 +53,7 @@ inline bool validSfnt(const unsigned char* bytes, size_t size) noexcept {
 
 inline bool locate(unsigned char* base, size_t imageSize, std::vector<Record>& records) {
     records.clear();
-    if (imageSize < sizeof(IMAGE_NT_HEADERS64) ||
+    if (!base || imageSize < sizeof(IMAGE_NT_HEADERS64) ||
         !inImage(base, imageSize, base, sizeof(IMAGE_DOS_HEADER))) return false;
     const auto dos = reinterpret_cast<const IMAGE_DOS_HEADER*>(base);
     if (dos->e_magic != IMAGE_DOS_SIGNATURE || dos->e_lfanew < 0 ||
@@ -61,6 +61,7 @@ inline bool locate(unsigned char* base, size_t imageSize, std::vector<Record>& r
     const auto nt = reinterpret_cast<const IMAGE_NT_HEADERS64*>(base + dos->e_lfanew);
     if (nt->Signature != IMAGE_NT_SIGNATURE || nt->FileHeader.Machine != IMAGE_FILE_MACHINE_AMD64 ||
         nt->OptionalHeader.Magic != IMAGE_NT_OPTIONAL_HDR64_MAGIC ||
+        nt->FileHeader.SizeOfOptionalHeader != sizeof(IMAGE_OPTIONAL_HEADER64) ||
         nt->OptionalHeader.SizeOfImage != imageSize) return false;
     const auto sections = IMAGE_FIRST_SECTION(nt);
     if (!inImage(base, imageSize, reinterpret_cast<const unsigned char*>(sections),
@@ -99,34 +100,57 @@ inline bool locate(unsigned char* base, size_t imageSize, std::vector<Record>& r
     return records.size() == 13;
 }
 
+struct NativeProtection {
+    static bool set(void* address, size_t size, DWORD protection, DWORD* previous) noexcept {
+        return VirtualProtect(address, size, protection, previous) != 0;
+    }
+};
+template<class Protection = NativeProtection>
 inline bool replace(const std::vector<Record>& records,
                     const std::vector<char>& regular, const std::vector<char>& bold) {
     if (regular.empty() || bold.empty() || records.size() != 13) return false;
     size_t done = 0;
+    std::array<DWORD, 13> originalProtection{};
     bool restoredAllPages = true;
     for (const auto& record : records) {
         const auto& font = record.bold ? bold : regular;
         DWORD previous = 0;
-        if (!VirtualProtect(record.fields, 16, PAGE_READWRITE, &previous)) break;
+        if (!Protection::set(record.fields, 16, PAGE_READWRITE, &previous)) break;
+        originalProtection[done] = previous;
         const unsigned char* bytes = reinterpret_cast<const unsigned char*>(font.data());
         const uint64_t length = font.size();
         std::memcpy(record.fields, &bytes, 8);
         std::memcpy(record.fields + 8, &length, 8);
         ++done;
         DWORD restored = 0;
-        const bool protectedAgain = VirtualProtect(record.fields, 16, previous, &restored) != 0;
+        const bool protectedAgain = Protection::set(record.fields, 16, previous, &restored);
         if (!protectedAgain) { restoredAllPages = false; break; }
     }
     if (done == records.size() && restoredAllPages) return true;
     for (size_t i = 0; i < done; ++i) {
         const auto& record = records[i];
         DWORD previous = 0;
-        if (!VirtualProtect(record.fields, 16, PAGE_READWRITE, &previous)) continue;
+        if (!Protection::set(record.fields, 16, PAGE_READWRITE, &previous)) continue;
         std::memcpy(record.fields, &record.original, 8);
         std::memcpy(record.fields + 8, &record.originalSize, 8);
         DWORD restored = 0;
-        VirtualProtect(record.fields, 16, previous, &restored);
+        Protection::set(record.fields, 16, originalProtection[i], &restored);
     }
     return false;
+}
+inline bool restore(const std::vector<Record>& records) noexcept {
+    bool complete = true;
+    for (const auto& record : records) {
+        DWORD previous = 0;
+        if (!VirtualProtect(record.fields, 16, PAGE_READWRITE, &previous)) {
+            complete = false;
+            continue;
+        }
+        std::memcpy(record.fields, &record.original, 8);
+        std::memcpy(record.fields + 8, &record.originalSize, 8);
+        DWORD restored = 0;
+        if (!VirtualProtect(record.fields, 16, previous, &restored)) complete = false;
+    }
+    return complete;
 }
 } // namespace JangaFXFontAssets

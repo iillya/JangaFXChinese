@@ -107,10 +107,4 @@ inline bool restoreLineSlices(DisplayLines* lines, const LinePlan& plan, const s
     return true;
 }
 using TranslationIndex = std::unordered_map<std::string_view, const std::string*>;
-inline const std::string* findWrappedTranslation(const DisplayString* source,
-    const TranslationIndex& dictionary) {
-    if (!source || !source->data || source->size <= 0 || source->size > 16384) return nullptr;
-    const auto found = dictionary.find(std::string_view(source->data, static_cast<size_t>(source->size)));
-    return found == dictionary.end() || !found->second || found->second->empty() ? nullptr : found->second;
-}
 }

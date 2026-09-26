@@ -4,9 +4,10 @@
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <string>
 
 int wmain(int argc, wchar_t** argv) {
-    if (argc != 3) return 2;
+    if (argc != 3 && argc != 4) return 2;
     const std::wstring exe = argv[1], dll = argv[2];
     const std::wstring cwd = exe.substr(0, exe.find_last_of(L"\\/"));
     std::wstring command = L"\"" + exe + L"\"";
@@ -50,8 +51,14 @@ int wmain(int argc, wchar_t** argv) {
         const std::string summary((std::istreambuf_iterator<char>(file)), {});
         for (const char* expected : {"ready=1", "valid_image=1", "text_matches=1",
                                      "font_records=13", "fonts_patched=1",
-                                     "translations_loaded=1", "detour_status=0", "module_pinned=1"})
+                                     "translations_loaded=1",
+                                     "detour_status=0", "module_pinned=1",
+                                     "wrap_hook=1", "text_widget_hook=1", "font_restore=-1",
+                                     "font_hooks=1", "share_fonts=1", "lazy_ascii=1", "glyph_cache=1",
+                                     "reuse_outlines=1", "reuse_pixel_size=1", "fuzzy_enabled=1"})
             assert(summary.find(expected) != std::string::npos);
+        const auto rejected = argc == 4 ? std::stoi(argv[3]) : 0;
+        assert(summary.find("dictionaries_rejected=" + std::to_string(rejected)) != std::string::npos);
     }
     if (thread) CloseHandle(thread);
     if (ready) CloseHandle(ready);

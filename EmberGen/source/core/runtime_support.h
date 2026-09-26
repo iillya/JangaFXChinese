@@ -3,20 +3,14 @@
 #include <filesystem>
 #include <fstream>
 #include <string>
+#include "../../../shared/runtime/scoped_state.h"
+#include "../../../shared/runtime/windows_paths.h"
 
 namespace EmberGenChinese {
-struct ScopedFlag {
-    bool& value;
-    bool previous;
-    explicit ScopedFlag(bool& target, bool next = true) : value(target), previous(target) { value = next; }
-    ~ScopedFlag() { value = previous; }
-    ScopedFlag(const ScopedFlag&) = delete;
-    ScopedFlag& operator=(const ScopedFlag&) = delete;
-};
+using ScopedFlag = JangaFXState::ScopedFlag;
 inline std::filesystem::path logDirectory() {
-    wchar_t path[32768]{};
-    const DWORD length = GetEnvironmentVariableW(L"LOCALAPPDATA", path, 32768);
-    if (!length || length >= 32768) return {};
+    const auto path = JangaFXPaths::environment(L"LOCALAPPDATA");
+    if (path.empty()) return {};
     const auto directory = std::filesystem::path(path) / L"EmberGenChinese" / L"logs";
     std::error_code error;
     std::filesystem::create_directories(directory, error);

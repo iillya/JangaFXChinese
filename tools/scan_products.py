@@ -15,9 +15,10 @@ def run(*args):
 def main():
     products = json.loads((ROOT / 'products.json').read_text(encoding='utf-8'))
     tools = ROOT / 'EmberGen/source/tools'
-    for name, spec in products.items():
-        if spec['status'] == 'released':
-            continue
+    # Release status is not a reason to skip source extraction. EmberGen uses
+    # its separate versioned inventory; this tool owns the three JUI siblings.
+    for name in ('GeoGen', 'IlluGen', 'LiquiGen'):
+        spec = products[name]
         host = Path(spec['host'])
         if hashlib.sha256(host.read_bytes()).hexdigest() != spec['sha256']:
             raise ValueError(f'{name}: installed executable differs from the reviewed build')

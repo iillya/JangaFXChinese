@@ -7,7 +7,7 @@
 #include <fstream>
 #include <iterator>
 
-void testHookStartup(const wchar_t* dll, const wchar_t* logsRoot, bool lazy, bool profiling = false, bool defaults = false) {
+void testHookStartup(const wchar_t* dll, const wchar_t* logsRoot, bool lazy, bool profiling = false, bool defaults = false, bool sizeReuse = true) {
     // The real host's main thread remains suspended throughout. No window,
     // project, simulation or existing user process is touched by this test.
     const std::wstring host = L"C:\\Program Files\\JangaFX\\EmberGen\\EmberGen.exe";
@@ -18,6 +18,7 @@ void testHookStartup(const wchar_t* dll, const wchar_t* logsRoot, bool lazy, boo
     assert(SetEnvironmentVariableW(L"EMBERGEN_CHINESE_PROFILE", profiling ? L"1" : L"0"));
     assert(SetEnvironmentVariableW(L"EMBERGEN_CHINESE_LAZY_GLYPHS", defaults ? nullptr : (lazy ? L"1" : L"0")));
     assert(SetEnvironmentVariableW(L"EMBERGEN_CHINESE_SHARE_FONTS", defaults ? nullptr : (lazy ? L"1" : L"0")));
+    assert(SetEnvironmentVariableW(L"EMBERGEN_CHINESE_REUSE_PIXEL_SIZE",sizeReuse ? nullptr : L"0"));
     STARTUPINFOW startup{}; startup.cb = sizeof(startup);
     PROCESS_INFORMATION child{};
     assert(CreateProcessW(host.c_str(), command.data(), nullptr, nullptr, FALSE,
@@ -52,6 +53,9 @@ void testHookStartup(const wchar_t* dll, const wchar_t* logsRoot, bool lazy, boo
     std::ifstream compatibility(logs / (L"compatibility" + processSuffix));
     const std::string details((std::istreambuf_iterator<char>(compatibility)), {});
     assert(details.find("core=1 wrap=1 menu=1") != std::string::npos);
+    assert(details.find("reuse_outlines_requested=1 reuse_outlines_hook=1") != std::string::npos);
+    assert(details.find(sizeReuse ? "reuse_pixel_size_requested=1 reuse_pixel_size_hook=1" :
+                                   "reuse_pixel_size_requested=0 reuse_pixel_size_hook=0") != std::string::npos);
     assert(details.find(defaults || lazy ? "shared_replacement_fonts=1" : "shared_replacement_fonts=0") != std::string::npos);
     assert(details.find(lazy ? "lazy_ascii_requested=1 lazy_ascii_prefill=1" :
                               "lazy_ascii_requested=0 lazy_ascii_prefill=0") != std::string::npos);
@@ -90,5 +94,6 @@ int wmain(int argc, wchar_t** argv) {
         testHookStartup(argv[1], argv[2], true, profiling);
         testHookStartup(argv[1], argv[2], false, profiling);
         testHookStartup(argv[1], argv[2], true, profiling, true);
+        testHookStartup(argv[1], argv[2], true, profiling, false, false);
     }
 }

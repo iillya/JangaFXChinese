@@ -2,8 +2,19 @@
 #include <cassert>
 #include <iostream>
 
+struct FailingProtection {
+    inline static unsigned calls = 0;
+    static bool set(void* address, size_t size, DWORD protection, DWORD* previous) {
+        if (++calls == 2) return false; // First page-protection restore fails once.
+        return JangaFXFontAssets::NativeProtection::set(address, size, protection, previous);
+    }
+};
+
 int main(int argc, char** argv) {
     assert(argc == 4);
+    assert(!JangaFXFontAssets::validSfnt(nullptr, 4096));
+    std::vector<JangaFXFontAssets::Record> missing;
+    assert(!JangaFXFontAssets::locate(nullptr, 4096, missing));
     for (int index = 1; index < argc; ++index) {
         HMODULE module = LoadLibraryExA(argv[index], nullptr, DONT_RESOLVE_DLL_REFERENCES);
         assert(module);
@@ -39,6 +50,19 @@ int main(int argc, char** argv) {
         invalid[12 + 11] = 0xff;
         assert(!JangaFXFontAssets::validSfnt(invalid.data(), invalid.size()));
         const std::vector<char> regular{'r', 'e', 'g'}, bold{'b', 'o', 'l', 'd'};
+        MEMORY_BASIC_INFORMATION before{}, after{};
+        assert(VirtualQuery(first.fields, &before, sizeof(before)));
+        FailingProtection::calls = 0;
+        assert(!JangaFXFontAssets::replace<FailingProtection>(records, regular, bold));
+        assert(VirtualQuery(first.fields, &after, sizeof(after)));
+        assert(before.Protect == after.Protect);
+        for (const auto& record : records) {
+            const unsigned char* current = nullptr;
+            uint64_t length = 0;
+            std::memcpy(&current, record.fields, 8);
+            std::memcpy(&length, record.fields + 8, 8);
+            assert(current == record.original && length == record.originalSize);
+        }
         assert(JangaFXFontAssets::replace(records, regular, bold));
         for (const auto& record : records) {
             const unsigned char* current = nullptr;
@@ -48,6 +72,14 @@ int main(int argc, char** argv) {
             const auto& expected = record.bold ? bold : regular;
             assert(current == reinterpret_cast<const unsigned char*>(expected.data()));
             assert(length == expected.size());
+        }
+        assert(JangaFXFontAssets::restore(records));
+        for (const auto& record : records) {
+            const unsigned char* current = nullptr;
+            uint64_t length = 0;
+            std::memcpy(&current, record.fields, 8);
+            std::memcpy(&length, record.fields + 8, 8);
+            assert(current == record.original && length == record.originalSize);
         }
         std::cout << "PASS: validated and replaced 13 in-memory font descriptors: " << argv[index] << '\n';
         FreeLibrary(module);

@@ -38,11 +38,10 @@ inline void toggleLanguage() {
 
 inline void initialize(HMODULE module, const unsigned char* menuAddress, const unsigned char* rowAddress,
                        const unsigned char* measureAddress, const unsigned char* buttonAddress) {
-    wchar_t path[32768]{};
     const auto logs = EmberGenChinese::logDirectory();
     if (!logs.empty()) logPath = EmberGenChinese::processLogPath(logs, L"native-menu");
-    const DWORD length = GetEnvironmentVariableW(L"LOCALAPPDATA", path, 32768);
-    if (length && length < 32768) {
+    const auto path = JangaFXPaths::environment(L"LOCALAPPDATA");
+    if (!path.empty()) {
         std::error_code error;
         const auto folder = std::filesystem::path(path) / L"EmberGenChinese";
         std::filesystem::create_directories(folder, error);
@@ -74,14 +73,12 @@ inline unsigned int draw(void* ui, void* context, const String& label, bool link
     row(ui, &columns, &rows, false);
     auto& textColor = *reinterpret_cast<unsigned int*>(bytes + 0x388);
     auto& background = *reinterpret_cast<unsigned int*>(bytes + 0x3e4);
-    const auto oldText = textColor, oldBackground = background;
+    const JangaFXState::ScopedRestore<unsigned int> restoreText(textColor), restoreBackground(background);
     textColor = 0xffffaa66u;
     background = !link && enabled.load(std::memory_order_relaxed) ? 0xff74532du : 0;
     // Second string is an optional icon, empty in the native menu item too.
     const String icon{nullptr, 0};
-    const auto clicked = button(ui, &label, &icon, false, 0, context);
-    textColor = oldText; background = oldBackground;
-    return clicked;
+    return button(ui, &label, &icon, false, 0, context);
 }
 
 inline void hook(void* ui, void* navigation, const String* label, void* context) {
@@ -96,8 +93,15 @@ inline void hook(void* ui, void* navigation, const String* label, void* context)
     // while retaining the row cursor advanced by our additional native buttons.
     // 0xa18 is the live hovered ID, NOT popup metadata. Restoring it would
     // erase our buttons' hover state each frame and prevent a click sequence.
-    unsigned char anchor[0x18];
-    memcpy(anchor, bytes + 0xa20, sizeof(anchor));
+    struct RestoreAnchor {
+        unsigned char* target;
+        unsigned char saved[0x18];
+        explicit RestoreAnchor(unsigned char* value) noexcept : target(value) {
+            memcpy(saved, target, sizeof(saved));
+        }
+        ~RestoreAnchor() noexcept { memcpy(target, saved, sizeof(saved)); }
+    };
+    const RestoreAnchor restoreAnchor(bytes + 0xa20);
     const String language{u8"中/英", sizeof(u8"中/英") - 1};
     const String author{u8"Bilibili 神说要凑数汉化", sizeof(u8"Bilibili 神说要凑数汉化") - 1};
     const bool clickedLanguage = (draw(ui, context, language, false) & 1) != 0;
@@ -110,7 +114,6 @@ inline void hook(void* ui, void* navigation, const String* label, void* context)
     const RECT authorRect{authorBox.left, authorBox.top,
         authorBox.left + authorBox.right, authorBox.top + authorBox.bottom};
     EmberGenMenuControls::update(languageRect, authorRect);
-    memcpy(bytes + 0xa20, anchor, sizeof(anchor));
     if (clickedLanguage) {
         toggleLanguage();
     }

@@ -31,6 +31,14 @@ inline std::array<Counter, Count> counters;
 inline std::atomic<unsigned long long> frames{0}, frameTicks{0}, frameMax{0}, invalidations{0};
 inline std::atomic<unsigned long long> skippedAscii{0};
 inline std::atomic<unsigned long long> translationHits{0}, glyphHits{0};
+inline std::atomic<unsigned long long> outlineHits{0};
+inline std::atomic<unsigned long long> pixelSizeHits{0};
+inline void pixelSizeReused() noexcept {
+    if (collecting.load(std::memory_order_relaxed)) pixelSizeHits.fetch_add(1, std::memory_order_relaxed);
+}
+inline void outlineReused() noexcept {
+    if (collecting.load(std::memory_order_relaxed)) outlineHits.fetch_add(1, std::memory_order_relaxed);
+}
 inline void translationCacheHit() noexcept {
     if (collecting.load(std::memory_order_relaxed)) translationHits.fetch_add(1, std::memory_order_relaxed);
 }
@@ -136,7 +144,7 @@ inline void record(const std::filesystem::path& logs, const std::atomic<bool>& c
     };
     out << "second,chinese,private_bytes,working_set_bytes,process_cpu_100ns,menu_intervals,menu_ticks,menu_max_ticks,invalidations";
     for (const auto name : names) out << ',' << name << "_calls," << name << "_samples," << name << "_ticks," << name << "_max_ticks";
-    out << ",skipped_ascii_prefill,qpc_frequency,elapsed_seconds,translation_cache_hits,glyph_cache_hits,glyph_build_profile_available,snapshot_qpc,trace_dropped,trace_budget_dropped,process_cpu_available,trace_available,glyph_lookup_profile_available\n";
+    out << ",skipped_ascii_prefill,qpc_frequency,elapsed_seconds,translation_cache_hits,glyph_cache_hits,glyph_build_profile_available,snapshot_qpc,trace_dropped,trace_budget_dropped,process_cpu_available,trace_available,glyph_lookup_profile_available,outline_reuse_hits,pixel_size_reuse_hits\n";
     // Finite worker; no capture of project names or displayed text.
     for (unsigned second = 0; second <= 300; ++second) {
         PROCESS_MEMORY_COUNTERS_EX memory{}; memory.cb = sizeof(memory);
@@ -153,7 +161,8 @@ inline void record(const std::filesystem::path& logs, const std::atomic<bool>& c
             << static_cast<double>(now.QuadPart - started.QuadPart) / frequency.QuadPart
             << ',' << translationHits.load() << ',' << glyphHits.load() << ',' << glyphBuildAvailable
             << ',' << now.QuadPart << ',' << traceQueue.dropped.load() << ',' << budgetDropped
-            << ',' << cpuAvailable << ',' << spans.good() << ',' << glyphLookupAvailable << '\n'; out.flush();
+            << ',' << cpuAvailable << ',' << spans.good() << ',' << glyphLookupAvailable << ',' << outlineHits.load()
+            << ',' << pixelSizeHits.load() << '\n'; out.flush();
         if (now.QuadPart - started.QuadPart >= frequency.QuadPart * 300) break;
         // Ten small background writes per second, never from a render callback.
         if (second < 300) for (unsigned part = 0; part < 10; ++part) { drain(); Sleep(100); }
@@ -174,6 +183,8 @@ inline void fontRegistered() noexcept {}
 inline void asciiPrefillDeferred() noexcept {}
 inline void translationCacheHit() noexcept {}
 inline void glyphCacheHit() noexcept {}
+inline void outlineReused() noexcept {}
+inline void pixelSizeReused() noexcept {}
 inline void record(const std::filesystem::path&, const std::atomic<bool>&) noexcept {}
 #endif
 }

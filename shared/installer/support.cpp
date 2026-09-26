@@ -1,4 +1,4 @@
-// EmberGen installation-path, architecture and running-process validation.
+// JangaFX installation-path, architecture and running-process validation.
 // No Qt dependency, process injection, process termination or shell execution.
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
@@ -44,17 +44,15 @@ bool amd64(const std::wstring& path) {
         count == sizeof(pe) && pe.Machine == IMAGE_FILE_MACHINE_AMD64;
 }
 
-constexpr wchar_t kLauncher[] = L"EmberGenChineseLauncher.exe";
-constexpr wchar_t kHost[] = L"EmberGen.exe";
 
 bool safePath(const std::wstring& root) {
     // A host directory, not a drive root, UNC share or Win32 device path.
     if (root.size() < 4 || root.size() > 180 || root[1] != L':' || root[2] != L'\\' ||
         !((root[0] >= L'A' && root[0] <= L'Z') || (root[0] >= L'a' && root[0] <= L'z')) ||
         root.find_first_of(L"\"<>|?*") != std::wstring::npos || root.find(L':', 2) != std::wstring::npos) return false;
-    wchar_t full[32768]{};
-    const DWORD count = GetFullPathNameW(root.c_str(), 32768, full, nullptr);
-    if (!count || count >= 32768 || _wcsicmp(full, root.c_str()) != 0) return false;
+    std::wstring full(32768, L'\0');
+    const DWORD count = GetFullPathNameW(root.c_str(), 32768, full.data(), nullptr);
+    if (!count || count >= 32768 || _wcsicmp(full.c_str(), root.c_str()) != 0) return false;
     std::filesystem::path current(root);
     while (!current.empty()) {
         const DWORD attributes = GetFileAttributesW(current.c_str());
@@ -83,47 +81,58 @@ bool safeTree(const std::filesystem::path& path, unsigned depth, unsigned& count
     return true;
 }
 
-bool hostStopped(const std::wstring& root) {
+bool hostStopped(const std::wstring& root, const std::wstring& product) {
+    const auto host = product + L".exe";
+    const auto launcher = product + L"ChineseLauncher.exe";
     Handle snapshot(CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0));
     if (snapshot.value == INVALID_HANDLE_VALUE) return false;
     PROCESSENTRY32W item{};
     item.dwSize = sizeof(item);
     if (!Process32FirstW(snapshot.value, &item)) return false;
     do {
-        if (_wcsicmp(item.szExeFile, kHost) != 0 &&
-            _wcsicmp(item.szExeFile, kLauncher) != 0) continue;
+        if (_wcsicmp(item.szExeFile, host.c_str()) != 0 &&
+            _wcsicmp(item.szExeFile, launcher.c_str()) != 0) continue;
         Handle process(OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, item.th32ProcessID));
         if (!process.value) {
             if (GetLastError() == ERROR_INVALID_PARAMETER) continue; // Exited meanwhile.
             return false;
         }
-        wchar_t path[32768]{};
+        std::wstring path(32768, L'\0');
         DWORD length = 32768;
-        if (!QueryFullProcessImageNameW(process.value, 0, path, &length)) return false;
-        if (_wcsicmp(path, (root + L"\\" + kHost).c_str()) == 0 ||
-            _wcsicmp(path, (root + L"\\ChineseLauncher\\" + kLauncher).c_str()) == 0) return false;
+        if (!QueryFullProcessImageNameW(process.value, 0, path.data(), &length)) return false;
+        if (_wcsicmp(path.c_str(), (root + L"\\" + host.c_str()).c_str()) == 0 ||
+            _wcsicmp(path.c_str(), (root + L"\\ChineseLauncher\\" + launcher.c_str()).c_str()) == 0) return false;
     } while (Process32NextW(snapshot.value, &item));
     return GetLastError() == ERROR_NO_MORE_FILES;
 }
 
 }
 
-extern "C" __declspec(dllexport) BOOL __stdcall CheckTarget(
-    const wchar_t* directory, BOOL checkVersion, wchar_t* message, unsigned capacity) {
+extern "C" __declspec(dllexport) BOOL __stdcall CheckProductTarget(
+    const wchar_t* directory, const wchar_t* productName, BOOL checkVersion, wchar_t* message, unsigned capacity) {
     if (message && capacity) message[0] = L'\0';
     try {
         const std::wstring root(directory ? directory : L"");
-        if (!safePath(root)) return fail(L"请选择本地、无目录链接的 EmberGen 目录；路径长度上限为 180 字符。", message, capacity);
+        const std::wstring product(productName ? productName : L"");
+        if (product != L"EmberGen" && product != L"GeoGen" && product != L"IlluGen" && product != L"LiquiGen")
+            return fail(L"不支持的软件名称，已停止操作。", message, capacity);
+        const auto host = product + L".exe";
+        if (!safePath(root)) return fail(L"请选择本地、无目录链接的软件目录；路径长度上限为 180 字符。", message, capacity);
         unsigned count = 0;
         if (!safeTree(std::filesystem::path(root) / L"ChineseLauncher", 0, count))
             return fail(L"ChineseLauncher 内含目录链接、不可访问文件或超出检查上限，已停止操作。", message, capacity);
         if (checkVersion) {
-            if (!regularFile(root + L"\\" + kHost) || !amd64(root + L"\\" + kHost))
-                return fail(L"请选择包含 x64 EmberGen.exe 的软件目录，不要选择 ChineseLauncher 子目录。", message, capacity);
+            if (!regularFile(root + L"\\" + host.c_str()) || !amd64(root + L"\\" + host.c_str()))
+                return fail(L"请选择包含对应 x64 软件程序的软件目录，不要选择 ChineseLauncher 子目录。", message, capacity);
         }
-        if (!hostStopped(root))
-            return fail(L"EmberGen 或中文启动器正在运行，或无法确认进程状态。请保存工程并正常退出后重试。", message, capacity);
+        if (!hostStopped(root, product))
+            return fail(L"软件或中文启动器正在运行，或无法确认进程状态。请保存工程并正常退出后重试。", message, capacity);
         return TRUE;
     } catch (...) { return fail(L"目录检查出现异常，未执行安装或卸载。", message, capacity); }
 }
 
+
+extern "C" __declspec(dllexport) BOOL __stdcall CheckTarget(
+    const wchar_t* directory, BOOL checkVersion, wchar_t* message, unsigned capacity) {
+    return CheckProductTarget(directory, L"EmberGen", checkVersion, message, capacity);
+}

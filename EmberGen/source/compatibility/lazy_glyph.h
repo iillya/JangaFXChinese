@@ -29,8 +29,8 @@ inline LazyGlyph resolveLazyGlyph(const unsigned char* image, size_t size, const
 inline bool deferAsciiPrefill(bool replacementFont, const void* caller, const void* prefillCaller, int codepoint) noexcept {
     return replacementFont && prefillCaller && caller == prefillCaller && codepoint >= 32 && codepoint < 127;
 }
-// Diagnostic-only caller used to distinguish a newly allocated glyph from an
-// existing glyph-index hit. Reviewed 1.2.12 body; production never hooks it.
+// Reviewed glyph-building body: production verifies its FreeType call chain;
+// only diagnostic builds hook this body to time native glyph creation.
 inline constexpr unsigned glyphBuildMasks[] = {208,209,210,211,308,309,310,311,395,396,397,398,431,432,433,434,501,502,503,504,680,681,682,683,854,855,856,857,921,922,923,924,982,983,984,985,1119,1120,1121,1122,1222,1223,1224,1225,1279,1280,1281,1282,1456,1457,1458,1459,1483,1484,1485,1486,1574,1575,1576,1577,1652,1653,1654,1655,1722,1723,1724,1725,2155,2156,2748,2749,2750,2751,2871,2872,2873,2874,2895,2896,2897,2898,2911,2912,2913,2914,2968,2969,2970,2971,2975,2976,2977,2978,2983,2984,2985,2986,2992,2993,2994,2995,2999,3000,3001,3002,3009,3010,3011,3012,3016,3017,3018,3019,3023,3024,3025,3026,3033,3034,3035,3036,3040,3041,3042,3043,3047,3048,3049,3050,3057,3058,3059,3060};
 inline constexpr Profile glyphBuildProfile{"glyph_build",3062,0x5441554156415741ULL,0x100a6453ab6361abULL,
     glyphBuildMasks,sizeof(glyphBuildMasks)/sizeof(glyphBuildMasks[0]),nullptr};

@@ -138,7 +138,13 @@ public:
         if (a.tokens.empty() || a.tokens.size() > 8 || a.tokens != b.tokens) return false;
         size_t fixed = 0;
         for (const auto& literal : a.literals) fixed += literal.size();
-        if (fixed < 6) return false; // Avoid broad matches such as "%s" or "%d".
+        // Short numeric captions such as "Yaw: %.3f" are unambiguous, while
+        // arbitrary string captures still need the longer literal guard.
+        const bool numericCaption = !a.literals.front().empty() &&
+            std::all_of(a.tokens.begin(), a.tokens.end(), [](const std::string& token) {
+                return std::string_view("diuxXofFeEgG").find(token.back()) != std::string_view::npos;
+            });
+        if (fixed < (numericCaption ? 4u : 6u)) return false;
         for (size_t i = 1; i < a.tokens.size(); ++i) if (a.literals[i].empty()) return false;
         entries.push_back({std::move(a), std::move(b), fixed});
         return true;

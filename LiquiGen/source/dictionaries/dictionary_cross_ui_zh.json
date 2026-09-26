@@ -6,6 +6,7 @@
     "Automatically show the Console when there is an error": "发生错误时自动显示控制台",
     "Bits": "位数",
     "Bytes": "字节",
+    "CM Textures": "立方体贴图",
     "Collapses nearby identical messages into one": "将相邻的相同消息合并为一条",
     "Color Theme Editor...": "颜色主题编辑器……",
     "Color space": "色彩空间",
@@ -41,12 +42,14 @@
     "Rects (Vertical)": "矩形（垂直）",
     "Remap range": "重映射范围",
     "Resource Inspector...": "资源检查器……",
+    "Simplify": "简化",
     "Starting trial failed: %v": "开始试用失败：%v",
     "Subgraph Creation Error": "创建子图时出错",
     "Technique Inspector...": "渲染技术检查器……",
     "Toggles the thumbnail preview for the node": "切换节点缩略预览",
     "Trap next pressed widget": "捕获下一次按下的控件",
     "Trial started successfully": "试用已成功开始",
+    "User Gradient %d": "用户渐变 %d",
     "Zoom In/Out": "放大/缩小"
   }
 }

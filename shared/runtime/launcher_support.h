@@ -8,6 +8,7 @@
 #include <cwchar>
 #include <string>
 #include <vector>
+#include "windows_paths.h"
 
 namespace JangaFXLauncher {
 
@@ -28,11 +29,10 @@ inline LPTHREAD_START_ROUTINE resolveLoadLibraryEntryPoint(DWORD processId) {
     if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
                             GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
                             reinterpret_cast<LPCWSTR>(localFunction), &owner)) return nullptr;
-    wchar_t ownerPath[32768]{};
-    const DWORD length = GetModuleFileNameW(owner, ownerPath, 32768);
-    if (!length || length >= 32768) return nullptr;
-    const wchar_t* ownerName = wcsrchr(ownerPath, L'\\');
-    ownerName = ownerName ? ownerName + 1 : ownerPath;
+    const auto ownerPath = JangaFXPaths::moduleFilename(owner);
+    if (ownerPath.empty()) return nullptr;
+    const wchar_t* ownerName = wcsrchr(ownerPath.c_str(), L'\\');
+    ownerName = ownerName ? ownerName + 1 : ownerPath.c_str();
     const uintptr_t functionRva = reinterpret_cast<uintptr_t>(localFunction) -
                                   reinterpret_cast<uintptr_t>(owner);
     HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPMODULE | TH32CS_SNAPMODULE32, processId);
@@ -60,15 +60,7 @@ inline LPTHREAD_START_ROUTINE resolveLoadLibraryEntryPoint(DWORD processId) {
 }
 
 inline std::wstring executablePath() {
-    std::vector<wchar_t> buffer(1024);
-    while (buffer.size() <= 32768) {
-        const DWORD length = GetModuleFileNameW(nullptr, buffer.data(),
-                                                static_cast<DWORD>(buffer.size()));
-        if (!length) return L"";
-        if (length < buffer.size() - 1) return std::wstring(buffer.data(), length);
-        buffer.resize(buffer.size() * 2);
-    }
-    return L"";
+    return JangaFXPaths::moduleFilename(nullptr);
 }
 
 inline bool isRegularFile(const std::wstring& path) {

@@ -107,14 +107,18 @@ int APIENTRY wWinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE,
     DWORD readyWaitResult = WAIT_FAILED;
     if (remoteThread) {
         constexpr DWORD kStartupTimeoutMs = 30000;
-        remoteWaitResult = WaitForSingleObject(remoteThread, kStartupTimeoutMs);
+        const ULONGLONG deadline = GetTickCount64() + kStartupTimeoutMs;
+        HANDLE loading[] = {remoteThread, processInfo.hProcess};
+        remoteWaitResult = WaitForMultipleObjects(2, loading, FALSE, kStartupTimeoutMs);
         if (remoteWaitResult == WAIT_OBJECT_0)
             GetExitCodeThread(remoteThread, &remoteLoadResult);
         CloseHandle(remoteThread);
         if (remoteWaitResult == WAIT_OBJECT_0 && remoteLoadResult != 0) {
-            HANDLE events[] = {readyEvent, failedEvent};
+            HANDLE events[] = {readyEvent, failedEvent, processInfo.hProcess};
+            const ULONGLONG now = GetTickCount64();
+            const DWORD remaining = now < deadline ? static_cast<DWORD>(deadline - now) : 0;
             readyWaitResult = readyEvent && failedEvent ?
-                WaitForMultipleObjects(2, events, FALSE, kStartupTimeoutMs) : WAIT_FAILED;
+                WaitForMultipleObjects(3, events, FALSE, remaining) : WAIT_FAILED;
             hookReady = readyWaitResult == WAIT_OBJECT_0;
         }
     }

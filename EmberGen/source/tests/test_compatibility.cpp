@@ -2,7 +2,9 @@
 #define NOMINMAX
 #include "../compatibility/hook_resolver.h"
 #include "../compatibility/lazy_glyph.h"
-#include "../text/render_cache.h"
+#include "../compatibility/outline_resolver.h"
+#include "../compatibility/pixel_size_resolver.h"
+#include "../../../shared/text/render_cache.h"
 #include <cassert>
 #include <fstream>
 #include <iterator>
@@ -91,6 +93,11 @@ int main(int argc, char** argv) {
     std::ostringstream log;
     using namespace EmberGenCompatibility;
     assert(scan(nullptr, image.size(), log) == Addresses{});
+    auto* mappedHeaders = reinterpret_cast<IMAGE_NT_HEADERS64*>(image.data() + dos->e_lfanew);
+    --mappedHeaders->OptionalHeader.SizeOfImage;
+    assert(scan(image.data(), image.size(), log) == Addresses{});
+    assert(!scanParser(image.data(), image.size(), log));
+    ++mappedHeaders->OptionalHeader.SizeOfImage;
     const auto real = scan(image.data(), image.size(), log);
     std::cout << log.str();
     bool complete = true;
@@ -104,11 +111,58 @@ int main(int argc, char** argv) {
         return 2;
     }
     std::cout << "PASS: all eight real host functions\n";
+    const auto parser = scanParser(image.data(), image.size(), log);
+    assert(parser && parser - image.data() == 0x4d7610);
+    const size_t parserRva = static_cast<size_t>(parser - image.data());
+    size_t tail = parserProfile.size - 1;
+    while (tail > 256 && std::find(parserMasks, parserMasks + parserProfile.maskCount, tail) !=
+                                 parserMasks + parserProfile.maskCount) --tail;
+    assert(tail > 256);
+    image[parserRva + tail] ^= 1;
+    assert(!scanParser(image.data(), image.size(), log));
+    image[parserRva + tail] ^= 1;
+    assert(scanParser(image.data(), image.size(), log) == parser);
+    std::cout << "PASS: full rich-text parser fingerprint rejects tail mutations\n";
     testNativeFontCache(argv[1], static_cast<size_t>(real[1] - image.data()));
     const auto lazy = resolveLazyGlyph(image.data(), image.size(), real[1]);
     assert(lazy.function && lazy.caller);
     const auto glyphBuilder = resolveGlyphBuild(image.data(), image.size(), lazy);
     assert(glyphBuilder);
+    const auto pixelSizes = resolvePixelSizeReuse(image.data(),image.size(),lazy.function,log);
+    assert(pixelSizes.set && pixelSizes.request && pixelSizes.primaryCaller && pixelSizes.fallbackCaller);
+    assert(!resolvePixelSizeReuse(nullptr,image.size(),lazy.function,log).set);
+    assert(!resolvePixelSizeReuse(image.data(),20,lazy.function,log).set);
+    const auto nominal = calledBody(image.data(),image.size(),pixelSizes.set,530);
+    const auto reset = calledBody(image.data(),image.size(),pixelSizes.request,191);
+    for (auto entry : {pixelSizes.set,pixelSizes.request,nominal,reset}) {
+        auto changed = const_cast<unsigned char*>(entry);
+        changed[0] ^= 1;
+        assert(!resolvePixelSizeReuse(image.data(),image.size(),lazy.function,log).set);
+        changed[0] ^= 1;
+    }
+    auto changedCall = const_cast<unsigned char*>(lazy.function) + 457;
+    changedCall[0] ^= 1;
+    assert(!resolvePixelSizeReuse(image.data(),image.size(),lazy.function,log).set);
+    changedCall[0] ^= 1;
+    assert(resolvePixelSizeReuse(image.data(),image.size(),lazy.function,log).set == pixelSizes.set);
+    std::cout << "PASS: pixel size reuse validates caller and all sizing dependencies; mutations, wrong targets and truncation rejected\n";
+    const auto outlines = resolveOutlineReuse(image.data(),image.size(),glyphBuilder);
+    assert(outlines.load && outlines.render && outlines.measureCaller && outlines.renderCaller);
+    assert(!resolveOutlineReuse(nullptr,image.size(),glyphBuilder).load);
+    assert(!resolveOutlineReuse(image.data(),20,glyphBuilder).load);
+    for (auto entry : {outlines.load,outlines.render}) {
+        auto mutableEntry = const_cast<unsigned char*>(entry);
+        mutableEntry[0] ^= 1;
+        assert(!resolveOutlineReuse(image.data(),image.size(),glyphBuilder).load);
+        mutableEntry[0] ^= 1;
+    }
+    // Call displacements are relocations, but a changed target must be rejected.
+    auto secondCall = const_cast<unsigned char*>(glyphBuilder) + 501;
+    secondCall[0] ^= 1;
+    assert(!resolveOutlineReuse(image.data(),image.size(),glyphBuilder).load);
+    secondCall[0] ^= 1;
+    assert(resolveOutlineReuse(image.data(),image.size(),glyphBuilder).load == outlines.load);
+    std::cout << "PASS: optional outline reuse validates both caller sites and complete load/render bodies; wrong dependencies rejected\n";
     auto* changedBuilder = const_cast<unsigned char*>(glyphBuilder);
     changedBuilder[0] ^= 1;
     assert(!resolveGlyphBuild(image.data(), image.size(), lazy));
@@ -143,6 +197,7 @@ int main(int argc, char** argv) {
     std::copy_n(image.data(), 4096, moved.data());
     auto movedNt = reinterpret_cast<IMAGE_NT_HEADERS64*>(moved.data() + dos->e_lfanew);
     movedNt->FileHeader.NumberOfSections = 1;
+    movedNt->OptionalHeader.SizeOfImage = static_cast<DWORD>(moved.size());
     auto section = IMAGE_FIRST_SECTION(movedNt);
     section->VirtualAddress = 4096;
     section->Misc.VirtualSize = static_cast<DWORD>(moved.size() - 4096);
@@ -170,6 +225,27 @@ int main(int argc, char** argv) {
     assert(!resolveLazyGlyph(moved.data(), moved.size(), copies[1]).function);
     assert(scan(moved.data(), moved.size(), log) == copies); // Optional mismatch must not disable core translation.
     cursor += glyphProfile.size + 37;
+    movedGlyph[0] ^= 1; // Restore the relocated lookup for its independent size optimization.
+    std::array<const unsigned char*,4> relocatedSizes{};
+    const std::array<const unsigned char*,4> sizingBodies{{pixelSizes.set,nominal,pixelSizes.request,reset}};
+    const std::array<Profile,4> sizingProfiles{{pixelSizeProfile,nominalRequestProfile,trueTypeRequestProfile,trueTypeResetProfile}};
+    for (size_t i=0;i<sizingBodies.size();++i) {
+        relocatedSizes[i]=moved.data()+cursor;
+        std::copy_n(sizingBodies[i],sizingProfiles[i].size,moved.data()+cursor);
+        cursor+=sizingProfiles[i].size+37;
+    }
+    auto relocate=[&](const unsigned char* source,unsigned call,const unsigned char* target) {
+        const auto relative=static_cast<int32_t>(target-(source+call+5));
+        std::memcpy(const_cast<unsigned char*>(source)+call+1,&relative,4);
+    };
+    relocate(movedGlyph,267,relocatedSizes[0]); relocate(movedGlyph,456,relocatedSizes[0]);
+    relocate(relocatedSizes[0],530,relocatedSizes[1]);
+    relocate(relocatedSizes[2],83,relocatedSizes[1]);
+    relocate(relocatedSizes[2],126,relocatedSizes[3]); relocate(relocatedSizes[2],191,relocatedSizes[3]);
+    const auto movedSizing=resolvePixelSizeReuse(moved.data(),moved.size(),movedGlyph,log);
+    assert(movedSizing.set==relocatedSizes[0] && movedSizing.request==relocatedSizes[2]);
+    assert(movedSizing.primaryCaller==movedGlyph+272);
+    std::cout << "PASS: pixel size caller and all four dependencies match after relocation and call repair\n";
     auto* first = const_cast<unsigned char*>(copies[0]);
     first[0] ^= 1;
     assert(!scan(moved.data(), moved.size(), log)[0]);

@@ -1,4 +1,5 @@
 #include "../runtime/text_resolver.h"
+#include "../runtime/font_resolver.h"
 #include <cassert>
 #include <cstring>
 #include <iostream>
@@ -20,6 +21,54 @@ int wmain(int argc, wchar_t** argv) {
         assert(exact.validImage && exact.matches == 1 && exact.address);
         const size_t functionOffset = static_cast<size_t>(exact.address - base);
         std::vector<unsigned char> image(base, base + size);
+        const auto fonts = JangaFXCompatibility::resolveFonts(base, size, exact.address);
+        assert(fonts.lookup && fonts.init && fonts.load && fonts.render && fonts.setSize && fonts.request);
+        assert(fonts.prefillCaller && fonts.measureCaller && fonts.renderCaller);
+        for (auto caller : fonts.sizeCallers) assert(caller);
+        const auto request = JangaFXCompatibility::scan(base, size, JangaFXFontProfile::font_request).address;
+        assert(request);
+        struct String { const char* data; intptr_t size; };
+        using Request = unsigned char (*)(void*, const String*, const String*, intptr_t,
+                                         const String*, const String*, void**, void*);
+        alignas(16) unsigned char renderer[0xb0]{};
+        alignas(16) unsigned char nativeFont[0x180]{};
+        const String name{"Roboto-Medium.ttf",17}, bytes{nullptr,0}, fallbacks{nullptr,0};
+        const float fontSize = 18;
+        void* existing = nativeFont;
+        void** registry = &existing;
+        const intptr_t one = 1;
+        std::memcpy(renderer+0xa0, &registry, sizeof(registry));
+        std::memcpy(renderer+0xa8, &one, sizeof(one));
+        std::memcpy(nativeFont+0x38, &name, sizeof(name));
+        std::memcpy(nativeFont+0xc0, &fontSize, sizeof(fontSize));
+        void* requested = nullptr;
+        // Run the actual native request's cache-hit branch. It must find the
+        // original logical name after face sharing; no allocator/GPU is used.
+        for (int i=0;i<10000;++i) {
+            assert(reinterpret_cast<Request>(const_cast<unsigned char*>(request))(
+                renderer,&name,&name,18,&bytes,&fallbacks,&requested,nullptr) == 1);
+            assert(requested == existing);
+        }
+        auto verifyFontMutation = [&](const unsigned char* address, auto check) {
+            const size_t offset = static_cast<size_t>(address - base);
+            image[offset + 8] ^= 0x5a;
+            check(JangaFXCompatibility::resolveFonts(image.data(), size, image.data() + functionOffset));
+            image[offset + 8] ^= 0x5a;
+        };
+        verifyFontMutation(fonts.lookup, [](const auto& f) { assert(!f.lookup && !f.load && !f.setSize); });
+        verifyFontMutation(fonts.init, [](const auto& f) { assert(f.lookup && !f.init && f.load && f.setSize); });
+        verifyFontMutation(fonts.load, [](const auto& f) { assert(f.lookup && !f.load && !f.setSize); });
+        verifyFontMutation(fonts.render, [](const auto& f) { assert(f.lookup && !f.load && !f.setSize); });
+        verifyFontMutation(fonts.setSize, [](const auto& f) { assert(f.load && !f.setSize); });
+        verifyFontMutation(fonts.request, [](const auto& f) { assert(f.load && !f.setSize); });
+        // Relocation bytes are masked, so explicitly prove a changed tail-jump
+        // destination cannot pass by keeping the rest of FT_Load_Glyph intact.
+        const size_t loader = static_cast<size_t>(fonts.load - base);
+        image[loader + 1918] ^= 4;
+        assert(!JangaFXCompatibility::resolveFonts(image.data(), size, image.data()+functionOffset).load);
+        image[loader + 1918] ^= 4;
+        assert(!JangaFXCompatibility::resolveFonts(image.data(), 64, image.data()+functionOffset).lookup);
+        std::wcout << L"PASS: " << profile.product << L" font init/lookup, outline and pixel sizing dependencies; mutation, wrong tail jump and truncation rejected\n";
 
         // Data-section growth does not invalidate an unchanged code body.
         image.resize(size + 4096);
