@@ -98,6 +98,9 @@ def main():
     cfg = json.loads((HERE / 'installer_product.json').read_text(encoding='utf-8'))
     support = ROOT / 'build/inno/support.dll'
     if not support.is_file(): parser.error('Build support.dll first: source/tools/build_installer.bat')
+    if any(name.encode() + b'\0' not in support.read_bytes() for name in (
+            'CheckProductTargetEx', 'StopProductProcesses', 'ReportInstallProgress')):
+        parser.error('Rebuild installer support.dll: required installer exports missing')
     entries = payload_entries(args.runtime_dir.resolve() if args.runtime_dir else None)
     current_dictionaries = ';' + ';'.join(name.rsplit('\\', 1)[-1].casefold()
         for name, _, _ in entries if name.startswith('translations\\') and
@@ -127,7 +130,7 @@ def main():
                        check=True, stdout=subprocess.DEVNULL)
     manifest = {'version': args.version, 'test_mode': args.test_mode, 'installer': str(destination),
                 'sha256': hashlib.sha256(destination.read_bytes()).hexdigest(),
-                'payload': [{'name': name, 'sha256': digest} for name, _, digest in entries]}
+                'payload': [{'name': name, 'size': source.stat().st_size, 'sha256': digest} for name, source, digest in entries]}
     (build / ('test-manifest.json' if args.test_mode else 'manifest.json')).write_text(
         json.dumps(manifest, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
     if not args.test_mode:

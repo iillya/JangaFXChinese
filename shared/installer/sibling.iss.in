@@ -2,6 +2,7 @@
 #define Extension "@@EXTENSION@@"
 #define SourceRoot "@@SOURCE_ROOT@@"
 #define OutputRoot "@@OUTPUT_ROOT@@"
+#define ForceSupportLibrary "support.dll"
 
 [Setup]
 AppId={#Product}Chinese.Inno
@@ -29,6 +30,7 @@ RestartApplications=no
 ChangesAssociations=yes
 PrivilegesRequired=admin
 PrivilegesRequiredOverridesAllowed=commandline
+UsePreviousTasks=no
 
 [Languages]
 Name: "chinesesimp"; MessagesFile: "compiler:Languages\ChineseSimplified.isl"
@@ -56,8 +58,6 @@ Name: "{autoprograms}\{#Product} 中文版"; Filename: "{app}\ChineseLauncher\{#
 Type: files; Name: "{app}\ChineseLauncher\.inno\install-state.ini"
 
 [Code]
-function CheckTarget(Directory, Product: String; CheckVersion: Boolean; Message: String; Capacity: Cardinal): Boolean;
-external 'CheckProductTarget@files:support.dll stdcall setuponly';
 function CheckTargetUninstall(Directory, Product: String; CheckVersion: Boolean; Message: String; Capacity: Cardinal): Boolean;
 external 'CheckProductTarget@{app}\ChineseLauncher\.inno\support.dll stdcall uninstallonly delayload';
 function InstallRoot: String;
@@ -69,6 +69,17 @@ function StateFile: String;
 begin
   Result := InstallRoot + '\.inno\install-state.ini';
 end;
+
+function BufferText(Buffer: String): String;
+var Terminator: Integer;
+begin
+  Terminator := Pos(#0, Buffer);
+  if Terminator > 0 then Result := Copy(Buffer, 1, Terminator - 1)
+  else Result := Buffer;
+end;
+
+#include "..\..\..\shared\installer\force_install.iss"
+#include "..\..\..\shared\installer\install_progress.iss"
 
 #include "..\..\..\shared\installer\dictionary_migration.iss"
 
@@ -103,8 +114,8 @@ var
 begin
   Result := '';
   SetLength(Message, 1024);
-  if not CheckTarget(ExpandConstant('{app}'), '{#Product}', True, Message, 1024) then begin
-    Result := Copy(Message, 1, Pos(#0, Message) - 1);
+  if not InspectInstallTarget(ExpandConstant('{app}'), '{#Product}', True, False, Message, 1024) then begin
+    Result := BufferText(Message);
     Exit;
   end;
   if FileExists(StateFile) and
@@ -126,6 +137,8 @@ begin
       end;
     end;
   end;
+  if Result <> '' then Exit;
+  Result := EnsureInstallStopped(ExpandConstant('{app}'), '{#Product}');
 end;
 
 function CheckUninstallTarget: Boolean;

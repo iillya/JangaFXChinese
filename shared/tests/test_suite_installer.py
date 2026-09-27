@@ -3,6 +3,8 @@
 Fixture children never register an application, touch real products or run a host.
 """
 from pathlib import Path
+import re
+import shutil
 import struct
 import subprocess
 import sys
@@ -28,9 +30,23 @@ OutputDir={folder}
 OutputBaseFilename={product}Chinese-v1.0.0-Setup
 SetupArchitecture=x64
 Compression=none
+[Tasks]
+Name: "desktopicon"; Description: "fixture desktop"
+Name: "startmenuicon"; Description: "fixture start menu"
+Name: "fileassociation"; Description: "fixture association"
 [Files]
 Source: "{folder / 'marker.txt'}"; DestDir: "{{app}}"; DestName: "suite-test-marker.txt"
 [Code]
+var ProgressAccepted: Boolean;
+function ReportInstallProgress(Channel: String; Current, Maximum: Integer): Boolean;
+external 'ReportInstallProgress@{suite.SUPPORT} stdcall setuponly delayload';
+procedure CurInstallProgressChanged(Current, Maximum: Integer);
+var Channel: String;
+begin
+  Channel := ExpandConstant('{{param:SUITEPROGRESS|}}');
+  if Channel <> '' then
+    if ReportInstallProgress(Channel, Current, Maximum) then ProgressAccepted := True;
+end;
 function InitializeSetup: Boolean;
 begin
   Result := not FileExists(ExpandConstant('{{param:DIR|}}') + '\\fail-child');
@@ -44,6 +60,8 @@ begin
   SetIniInt('Result', 'Count', Count + 1, RecordFile);
   SetIniString('Result', 'Tasks', ExpandConstant('{{param:TASKS|}}'), RecordFile);
   SetIniString('Result', 'Directory', ExpandConstant('{{app}}'), RecordFile);
+  SetIniString('Result', 'Force', ExpandConstant('{{param:FORCEINSTALL|}}'), RecordFile);
+  if ProgressAccepted then SetIniString('Result', 'Progress', 'accepted', RecordFile);
 end;
 ''', encoding='utf-8-sig')
     subprocess.run([str(suite.ISCC), str(script)], check=True, stdout=subprocess.DEVNULL)
@@ -72,7 +90,7 @@ def main():
         packages = [{'product': product, 'path': compile_child(product, children)} for product in suite.PRODUCTS]
         installer = suite.compile_suite(packages, fixture / 'out', test_mode=True)
 
-        def run_case(name, selected, tasks='', invalid=False, failing=False):
+        def run_case(name, selected, tasks='', invalid=False, failing=False, running=False, force=False, unowned=False):
             case = fixture / name / '节点 工程'
             hosts = {}
             for product in suite.PRODUCTS:
@@ -81,6 +99,20 @@ def main():
                 host = directory / (product + '.exe')
                 stub_host(host)
                 hosts[product] = directory
+            processes = []
+            if running:
+                for product in ('GeoGen', 'LiquiGen'):
+                    host = hosts[product] / (product + '.exe')
+                    shutil.copy2(parent / 'test_startup_support.exe', host)
+                    processes.append(subprocess.Popen([str(host)], creationflags=0x4 | 0x08000000))
+                unrelated = case / 'unrelated'
+                unrelated.mkdir()
+                shutil.copy2(parent / 'test_startup_support.exe', unrelated / 'GeoGen.exe')
+                processes.append(subprocess.Popen([str(unrelated / 'GeoGen.exe')], creationflags=0x4 | 0x08000000))
+            if unowned:
+                tree = hosts['GeoGen'] / 'ChineseLauncher'
+                tree.mkdir()
+                (tree / 'user-file.txt').write_text('preserve this file', encoding='utf-8')
             original = {p: suite.digest(d / (p + '.exe')) for p, d in hosts.items()}
             if invalid:
                 (hosts['IlluGen'] / 'IlluGen.exe').unlink()
@@ -91,23 +123,40 @@ def main():
             if selected is not None:
                 args.append('/COMPONENTS=' + selected)
             args.extend(f'/{p}DIR={d}' for p, d in hosts.items())
-            result = subprocess.run(args, timeout=60)
-            if result.returncode != 0 and not invalid and not failing and selected != '':
+            if force: args.append('/FORCEINSTALL')
+            try:
+                result = subprocess.run(args, timeout=60)
+                if running:
+                    should_close = force and not invalid and not unowned
+                    assert (processes[0].poll() is not None) == should_close, name
+                    assert processes[1].poll() is None and processes[2].poll() is None, name
+            finally:
+                for process in processes:
+                    if process.poll() is None: process.terminate()
+                    process.wait(timeout=5)
+            blocked = (running and not force) or unowned
+            if result.returncode != 0 and not invalid and not failing and not blocked and selected != '':
                 for log in [case / 'suite.log', *sorted((case / 'logs').glob('*.log'))]:
                     if log.exists():
                         log_bytes = log.read_bytes()
                         encoding = 'utf-16' if log_bytes.startswith(b'\xff\xfe') else 'mbcs'
                         print(log.name, log_bytes.decode(encoding, errors='replace')[-6000:])
             installed = {p for p, d in hosts.items() if (d / 'suite-test-marker.txt').exists()}
-            expected = ({'EmberGen'} if failing else set()) if invalid or failing or selected == '' else (
+            expected = ({'EmberGen'} if failing else set()) if invalid or failing or blocked or selected == '' else (
                 set(suite.PRODUCTS) if selected is None else {p for p in suite.PRODUCTS if p.lower() in selected.split(',')})
             assert installed == expected, (name, result.returncode, installed, expected)
-            assert (result.returncode == 0) == (not invalid and not failing and selected != ''), (name, result.returncode)
+            assert (result.returncode == 0) == (not invalid and not failing and not blocked and selected != ''), (name, result.returncode)
             for product in installed:
                 record_bytes = (hosts[product] / 'child-record.ini').read_bytes()
                 record = record_bytes.decode('utf-16' if record_bytes.startswith(b'\xff\xfe') else 'mbcs')
                 assert f'Tasks={tasks}' in record and f'Directory={hosts[product]}' in record
-                assert 'Count=1' in record
+                assert 'Count=1' in record and 'Progress=accepted' in record, record
+            if installed and not failing:
+                raw = (case / 'suite.log').read_bytes()
+                log = raw.decode('utf-16' if raw.startswith(b'\xff\xfe') else 'utf-8-sig')
+                progress = [int(value) for value in re.findall(r'Child progress: (\d+)', log)]
+                assert len(progress) == len(installed) and progress[-1] == 65534, (name, progress)
+                assert progress == sorted(progress), (name, progress)
             for product, directory in hosts.items():
                 if invalid and product == 'IlluGen':
                     continue
@@ -119,6 +168,10 @@ def main():
         run_case('invalid-preflight', 'embergen,geogen,illugen', invalid=True)
         run_case('child-failure', 'embergen,geogen,illugen,liquigen', failing=True)
         run_case('empty-selection', '')
+        run_case('running-no-consent', 'geogen', running=True)
+        run_case('running-force-consent', 'geogen', running=True, force=True)
+        run_case('force-invalid-preflight', 'geogen,illugen', running=True, force=True, invalid=True)
+        run_case('force-unowned-directory', 'geogen', running=True, force=True, unowned=True)
     print('PASS: unified installer selection, auto-detection, Unicode paths, tasks, complete preflight and child failures')
 
 

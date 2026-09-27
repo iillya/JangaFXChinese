@@ -16,7 +16,8 @@ def validate_payload(product, stage):
     support = stage / 'support.dll'
     if not hook.is_file() or not launcher.is_file() or not support.is_file():
         raise ValueError(f'{product}: staged runtime is incomplete')
-    if b'CheckProductTarget\0' not in support.read_bytes():
+    if any(name.encode() + b'\0' not in support.read_bytes() for name in (
+            'CheckProductTarget', 'CheckProductTargetEx', 'StopProductProcesses', 'ReportInstallProgress')):
         raise ValueError(f'{product}: installer support export is missing')
     if DIAGNOSTIC_MARKER in hook.read_bytes():
         raise ValueError(f'{product}: diagnostic hook cannot be packaged')
@@ -72,7 +73,7 @@ def main():
             (source / 'build/out/translations').glob('*_zh.json'))]
         digest = hashlib.sha256(installer.read_bytes()).hexdigest()
         manifest = {'version': '1.0.0', 'installer': installer.name, 'sha256': digest,
-                    'payload': [{'name': name, 'sha256': hashlib.sha256(path.read_bytes()).hexdigest()}
+                    'payload': [{'name': name, 'size': path.stat().st_size, 'sha256': hashlib.sha256(path.read_bytes()).hexdigest()}
                                 for name, path in payload]}
         (output / 'release-manifest.json').write_text(json.dumps(manifest, indent=2) + '\n', encoding='utf-8')
         (output / 'SHA256SUMS.txt').write_text(f'{digest}  {installer.name}\n', encoding='utf-8')

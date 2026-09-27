@@ -4,6 +4,7 @@
 #endif
 #define ProductId "EmberGenChinese.Inno"
 #define ProductName "EmberGen 中文补丁"
+#define ForceSupportLibrary "support.dll"
 #ifdef TestMode
   #define ProductId "EmberGenChinese.Inno.IsolatedTests"
   #define ProductName "EmberGen Inno Isolated Tests"
@@ -84,8 +85,6 @@ Type: filesandordirs; Name: "{app}\ChineseLauncher"
 var
   PayloadNames: TArrayOfString;
 
-function CheckTarget(Directory: String; CheckVersion: Boolean; Message: String; Capacity: Cardinal): Boolean;
-external 'CheckTarget@files:support.dll stdcall setuponly';
 function CheckTargetUninstall(Directory: String; CheckVersion: Boolean; Message: String; Capacity: Cardinal): Boolean;
 external 'CheckTarget@{app}\ChineseLauncher\.inno\support.dll stdcall uninstallonly delayload';
 
@@ -114,12 +113,15 @@ begin
   else Result := Buffer;
 end;
 
-function ValidateDirectory(Directory: String): String;
+#include "../../../shared/installer/force_install.iss"
+#include "../../../shared/installer/install_progress.iss"
+
+function ValidateDirectory(Directory: String; CheckRunning: Boolean): String;
 var
   Message: String;
 begin
   SetLength(Message, 1024);
-  if CheckTarget(Directory, True, Message, 1024) then Result := ''
+  if InspectInstallTarget(Directory, 'EmberGen', True, CheckRunning, Message, 1024) then Result := ''
   else Result := BufferText(Message);
 end;
 
@@ -129,7 +131,7 @@ var
 begin
   Result := True;
   if CurPageID <> wpSelectDir then Exit;
-  Error := ValidateDirectory(WizardDirValue);
+  Error := ValidateDirectory(WizardDirValue, False);
   Result := Error = '';
   if not Result then SuppressibleMsgBox(Error, mbError, MB_OK, IDOK);
 end;
@@ -139,7 +141,7 @@ var
   PreviousDir, ExistingOwner: String;
   RegistryRoot: Integer;
 begin
-  Result := ValidateDirectory(ExpandConstant('{app}'));
+  Result := ValidateDirectory(ExpandConstant('{app}'), False);
   if Result <> '' then Exit;
   ExistingOwner := GetIniString('Install', 'Owner', '', StateFile);
   if (ExistingOwner <> '') and (ExistingOwner <> '{#ProductId}') and
@@ -158,7 +160,7 @@ begin
     Result := '当前安装器一次只管理一个 EmberGen 目录。请先卸载旧目录中的中文补丁，再更换安装位置。';
     Exit;
   end;
-
+  Result := EnsureInstallStopped(ExpandConstant('{app}'), 'EmberGen');
 end;
 
 procedure BackupExistingPayload;
