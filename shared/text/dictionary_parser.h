@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <string>
 #include <unordered_map>
+#include <unordered_set>
 #include <utility>
 
 namespace EmberGenChineseJson {
@@ -53,11 +54,13 @@ class Parser final {
     // a temporary string. Keep the input alive for the parser's full lifetime.
     explicit Parser(std::string json) : json_(std::move(json)) {}
 
-    bool parseDictionaryDocument(DictionaryDocument &document) {
+    bool parseDictionaryDocument(DictionaryDocument &document, const std::string &product = {}) {
         position_ = 0;
         DictionaryDocument parsed;
+        DictionaryDocument scoped;
         bool foundTranslations = false;
         bool foundTemplates = false;
+        bool foundProducts = false;
         if (json_.size() >= 3 && static_cast<unsigned char>(json_[0]) == 0xEF &&
             static_cast<unsigned char>(json_[1]) == 0xBB &&
             static_cast<unsigned char>(json_[2]) == 0xBF) {
@@ -85,6 +88,10 @@ class Parser final {
                     if (foundTemplates || !parseStringMap(parsed.templates))
                         return false;
                     foundTemplates = true;
+                } else if (key == "products") {
+                    if (foundProducts || !parseProducts(product, scoped))
+                        return false;
+                    foundProducts = true;
                 } else if (!skipValue(0)) {
                     return false;
                 }
@@ -97,14 +104,61 @@ class Parser final {
             }
         }
         skipWhitespace();
-        if ((!foundTranslations && !foundTemplates) ||
+        if ((!foundTranslations && !foundTemplates && !foundProducts) ||
             position_ != json_.size())
             return false;
+        mergeDictionaryDocument(parsed, scoped);
         document = std::move(parsed);
         return true;
     }
 
   private:
+    bool parseProducts(const std::string &product, DictionaryDocument &selected) {
+        if (!consume('{')) return false;
+        skipWhitespace();
+        if (consume('}')) return true;
+        std::unordered_set<std::string> names;
+        while (true) {
+            std::string name;
+            if (!parseString(name) || name.empty() || !names.emplace(name).second) return false;
+            skipWhitespace();
+            if (!consume(':')) return false;
+            skipWhitespace();
+            DictionaryDocument next;
+            if (!parseScopedDocument(next)) return false;
+            if (name == product) selected = std::move(next);
+            skipWhitespace();
+            if (consume('}')) return true;
+            if (!consume(',')) return false;
+            skipWhitespace();
+        }
+    }
+
+    bool parseScopedDocument(DictionaryDocument &document) {
+        if (!consume('{')) return false;
+        skipWhitespace();
+        bool translations = false, templates = false;
+        if (consume('}')) return true;
+        while (true) {
+            std::string key;
+            if (!parseString(key)) return false;
+            skipWhitespace();
+            if (!consume(':')) return false;
+            skipWhitespace();
+            if (key == "translations") {
+                if (translations || !parseStringMap(document.translations)) return false;
+                translations = true;
+            } else if (key == "templates") {
+                if (templates || !parseStringMap(document.templates)) return false;
+                templates = true;
+            } else if (!skipValue(0)) return false;
+            skipWhitespace();
+            if (consume('}')) return true;
+            if (!consume(',')) return false;
+            skipWhitespace();
+        }
+    }
+
     static bool validUtf8(const std::string &text) noexcept {
         size_t position = 0;
         while (position < text.size()) {

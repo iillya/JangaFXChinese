@@ -25,11 +25,14 @@
 #include "text_resolver.h"
 #include "display_lookup.h"
 #include "font_resolver.h"
+#include "atlas_resolver.h"
+#include "../text/atlas_pages.h"
 #include "runtime_options.h"
 #include "menu_resolver.h"
 #include "../ui/native_menu.h"
 #include "../text/outline_reuse.h"
 #include "../text/pixel_size_reuse.h"
+#include "../text/recent_glyphs.h"
 #include <intrin.h>
 #include "../text/display_templates.h"
 #include "../text/layout_cache.h"
@@ -79,12 +82,31 @@ SetPixelSize originalSetPixelSize = nullptr;
 JangaFXCompatibility::FontAddresses fontAddresses;
 bool fontHooksInstalled = false, outlineHookInstalled = false, sizeHookInstalled = false;
 bool shareFonts = true, lazyAscii = true;
+bool batchRecentGlyphs = true;
+bool atlasPagesInstalled = false;
+using GlyphBuild = void* (*)(void*,int,int,void*);
+using AtlasPack = void* (*)(void*,int,int,void*);
+GlyphBuild originalGlyphBuild = nullptr;
+AtlasPack originalAtlasPack = nullptr;
+void* hookGlyphBuild(void* font,int index,int cp,void* context) {
+    const auto state = JangaFXAtlas::enter(font,0xc0);
+    void* result;
+    __try { result = originalGlyphBuild(font,index,cp,context); }
+    __finally { JangaFXAtlas::leave(state); }
+    return result;
+}
+void* hookAtlasPack(void* page,int width,int height,void* context) {
+    return JangaFXAtlas::fits(page,width,height) ? originalAtlasPack(page,width,height,context) : nullptr;
+}
+thread_local JangaFXText::RecentGlyphs recentGlyphs;
 
 __declspec(noinline) void* hookGlyph(void* font, int codepoint, void* context) {
     if (lazyAscii && initializingReplacementFont && fontAddresses.prefillCaller &&
         _ReturnAddress() == fontAddresses.prefillCaller && codepoint >= 32 && codepoint < 127)
         return nullptr; // Complete verified font_init body ignores this prefill return value.
-    return conversionGlyphCache.get(font, codepoint, [&] { return originalGlyph(font, codepoint, context); });
+    void* result = conversionGlyphCache.get(font, codepoint, [&] { return originalGlyph(font, codepoint, context); });
+    if (batchRecentGlyphs && result && !initializingReplacementFont) recentGlyphs.observed(font,codepoint);
+    return result;
 }
 unsigned char hookFontInit(void* renderer, const NativeString* path, const NativeString* name,
                            intptr_t size, const NativeString* bytes, void** output, void* context) {
@@ -119,10 +141,20 @@ unsigned char hookFontInit(void* renderer, const NativeString* path, const Nativ
     }
     conversionGlyphCache.invalidate();
     if (output && *output) layoutCache.invalidateFont(*output);
+    if (batchRecentGlyphs && output && *output) {
+        recentGlyphs.forgotten(*output);
+        if (replacement && originalGlyph && size >= 6 && size <= 96) {
+            const auto seed = recentGlyphs.registered(*output,renderer,bold ? 2u : 1u,static_cast<unsigned>(size));
+            if (JangaFXNativeMenu::enabled.load(std::memory_order_relaxed)) {
+                JangaFXState::ScopedFlag guard(initializingReplacementFont,true);
+                for (size_t i = 0; i < seed.count; ++i) originalGlyph(*output,static_cast<int>(seed.points[i]),context);
+            }
+        }
+    }
     return result;
 }
 __declspec(noinline) int hookLoadOutline(void* face, unsigned glyph, int flags) {
-    return outlineReuse.get(face, glyph, flags, _ReturnAddress(), fontAddresses.measureCaller, fontAddresses.renderCaller,
+    const auto result = outlineReuse.get(face, glyph, flags, _ReturnAddress(), fontAddresses.measureCaller, fontAddresses.renderCaller,
         [&] { return originalLoadOutline(face, glyph, flags); },
         [&](void* slot) {
             void* library = nullptr; std::memcpy(&library, slot, sizeof(library));
@@ -130,6 +162,8 @@ __declspec(noinline) int hookLoadOutline(void* face, unsigned glyph, int flags) 
         }, [](void* candidate) {
             return EmberGenChinese::replacementOutlineFace(candidate, regularFont.data(), boldFont.data());
         });
+    JangaFXAtlas::rendered(face,flags,result);
+    return result;
 }
 __declspec(noinline) int hookSetPixelSize(void* face, unsigned width, unsigned height) {
     const auto caller = _ReturnAddress();
@@ -328,8 +362,11 @@ std::vector<char> readFont(const std::filesystem::path& path) {
     return data;
 }
 
-bool loadTranslations(const std::filesystem::path& folder, unsigned& rejected) {
-    auto result = JangaFXDictionary::load(folder / L"translations");
+bool loadTranslations(const std::filesystem::path& folder, unsigned& rejected, const std::wstring& product) {
+    // Product names come from the verified ASCII compatibility profiles.
+    std::string name;
+    for (const auto character : product) name.push_back(static_cast<char>(character));
+    auto result = JangaFXDictionary::load(folder / L"translations", name);
     rejected = result.rejected;
     if (!result.directoryAvailable) return false;
     auto& loaded = result.document;
@@ -400,6 +437,8 @@ void writeCompatibilityReport(const wchar_t* product, bool ready,
             << " font_hooks=" << fontHooksInstalled
             << " share_fonts=" << (fontHooksInstalled && shareFonts)
             << " lazy_ascii=" << (fontHooksInstalled && lazyAscii)
+            << " batch_recent_glyphs=" << (fontHooksInstalled && batchRecentGlyphs)
+            << " atlas_pages=" << atlasPagesInstalled
             << " glyph_cache=" << fontHooksInstalled
             << " reuse_outlines=" << outlineHookInstalled
             << " reuse_pixel_size=" << sizeHookInstalled
@@ -431,7 +470,7 @@ DWORD WINAPI worker(void*) {
             const auto fontFolder = std::filesystem::path(windows) / L"Fonts";
             regularFont = readFont(fontFolder / L"msyh.ttc");
             boldFont = readFont(fontFolder / L"msyhbd.ttc");
-            translationsLoaded = loadTranslations(folder, rejectedDictionaries);
+            translationsLoaded = loadTranslations(folder, rejectedDictionaries, profile->product);
             if (translationsLoaded && !regularFont.empty() && !boldFont.empty()) {
                 HMODULE module = GetModuleHandleW(nullptr);
                 MODULEINFO moduleInfo{};
@@ -493,6 +532,7 @@ DWORD WINAPI worker(void*) {
                     if (ready) {
                         shareFonts = JangaFXOptions::enabled(L"JANGAFX_CHINESE_SHARE_FONTS");
                         lazyAscii = JangaFXOptions::enabled(L"JANGAFX_CHINESE_LAZY_ASCII");
+                        batchRecentGlyphs = JangaFXOptions::enabled(L"JANGAFX_CHINESE_BATCH_GLYPHS");
                         if (fontAddresses.lookup && fontAddresses.init) {
                             originalGlyph = reinterpret_cast<GlyphLookup>(const_cast<unsigned char*>(fontAddresses.lookup));
                             originalFontInit = reinterpret_cast<FontInit>(const_cast<unsigned char*>(fontAddresses.init));
@@ -507,6 +547,16 @@ DWORD WINAPI worker(void*) {
                         if (fontAddresses.setSize && JangaFXOptions::enabled(L"JANGAFX_CHINESE_REUSE_PIXEL_SIZE")) {
                             originalSetPixelSize = reinterpret_cast<SetPixelSize>(const_cast<unsigned char*>(fontAddresses.setSize));
                             sizeHookInstalled = JangaFXHooks::install({JangaFXHooks::bind(originalSetPixelSize, hookSetPixelSize)}) == NO_ERROR;
+                        }
+                        if (outlineHookInstalled && JangaFXOptions::enabled(L"JANGAFX_CHINESE_SMALL_ATLAS")) {
+                            const auto builder = JangaFXCompatibility::callTarget(image,imageSize,fontAddresses.lookup,156);
+                            const auto pages = JangaFXCompatibility::resolveAtlasPages(image,imageSize,builder,true);
+                            if (pages.build && pages.pack) {
+                                originalGlyphBuild = reinterpret_cast<GlyphBuild>(const_cast<unsigned char*>(pages.build));
+                                originalAtlasPack = reinterpret_cast<AtlasPack>(const_cast<unsigned char*>(pages.pack));
+                                atlasPagesInstalled = JangaFXHooks::install({JangaFXHooks::bind(originalGlyphBuild,hookGlyphBuild),
+                                    JangaFXHooks::bind(originalAtlasPack,hookAtlasPack)}) == NO_ERROR;
+                            }
                         }
                     }
 #ifdef JANGAFX_DIAGNOSTIC_CAPTURE

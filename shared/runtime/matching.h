@@ -138,6 +138,9 @@ public:
     }
     void finalize() {
         postings.clear(); entries.clear();
+        // Equivalent spellings remain available when fuzzy matching is off.
+        // Only its candidate index is unnecessary in that mode.
+        if (!options.enabled) return;
         std::vector<std::string> keys;
         for (const auto& item : normalized) if (eligible(item.first)) keys.push_back(item.first);
         std::sort(keys.begin(), keys.end());

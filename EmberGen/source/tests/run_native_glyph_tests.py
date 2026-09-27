@@ -7,8 +7,11 @@ from pathlib import Path
 import statistics
 import struct
 import subprocess
+import sys
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT.parent / "tools"))
+from formal_dictionary import load_dictionary
 EXPECTED = "55a51b1a35381cab7839f7eb649202170b527b1c93c55288776e28b5dc3f9b93"
 
 
@@ -27,13 +30,12 @@ def main():
     out = product_root / ("build/benchmark/pixel-size-reuse" if args.size_reuse else "build/benchmark/glyph-reuse")
     out.mkdir(parents=True, exist_ok=True)
     points = set()
-    dictionaries = list((product_root / "source/dictionaries").glob("*_zh.json"))
-    if args.product != "EmberGen":
-        dictionaries += list((ROOT.parent / "shared/dictionaries").glob("*_zh.json"))
-    for path in dictionaries:
-        doc = json.loads(path.read_text(encoding="utf-8-sig"))
-        for value in doc.get("translations", {}).values():
+    doc = load_dictionary(args.product)
+    for kind in ("translations", "templates"):
+        for value in doc[kind].values():
             points.update(ord(c) for c in value if ord(c) > 31)
+    if not points:
+        raise ValueError("Native glyph benchmark requires the formal dictionary characters")
     (out / "codepoints.bin").write_bytes(b"".join(struct.pack("<I", value) for value in sorted(points)))
     vcvars = r"C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Auxiliary\Build\vcvars64.bat"
     commands = ["@echo off", f'call "{vcvars}" >nul', "if errorlevel 1 exit /b 1", "if not errorlevel 0 exit /b 1"]

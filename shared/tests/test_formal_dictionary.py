@@ -1,59 +1,85 @@
-"""Ensure review tools cannot split or overwrite the consolidated dictionaries."""
+"""Verify shared source routing, product scopes and lossless migration."""
 import json
 from pathlib import Path
 import sys
 import tempfile
-
+import subprocess
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'tools'))
 import formal_dictionary as formal
-from unify_dictionaries import merge
+from unify_dictionaries import consolidate, merge
 
 
 def main():
+    sample = {p: {'translations': {'Same':'同名', 'Amount': '数量' if p == 'EmberGen' else '强度'},
+                  'templates': {'Frame %d':'帧 %d'}} for p in formal.PRODUCTS}
+    combined = consolidate(sample)
+    assert len(combined['translations']) == 2
+    assert formal.resolve(combined, 'EmberGen')['translations']['Amount'] == '数量'
+    assert formal.resolve(combined, 'GeoGen')['translations']['Amount'] == '强度'
+    original_root = formal.ROOT
     with tempfile.TemporaryDirectory(dir=ROOT / 'shared/build/tests') as temporary:
         formal.ROOT = Path(temporary)
-        original = {'id': 'test', 'language': 'zh-CN', 'translations': {'Node': '节点'},
-                    'templates': {'Frame: %d': '帧：%d'}}
-        for product in formal.PRODUCTS:
-            folder = formal.ROOT / product / 'source/dictionaries'
-            folder.mkdir(parents=True)
-            (folder / 'dictionary_zh.json').write_text(json.dumps(original), encoding='utf-8')
+        target = formal.dictionary_path()
+        target.parent.mkdir(parents=True)
+        target.write_text(json.dumps(combined), encoding='utf-8')
         formal.save_dictionary(formal.ROOT / 'GeoGen/source/dictionaries/old_split_zh.json',
                                {'translations': {'Shape': '形状'}})
-        folder = formal.ROOT / 'GeoGen/source/dictionaries'
-        assert len(list(folder.glob('*_zh.json'))) == 1
-        data = json.loads((folder / 'dictionary_zh.json').read_text(encoding='utf-8'))
-        assert data['translations'] == {'Node': '节点', 'Shape': '形状'}
-        assert data['templates'] == original['templates']
-        formal.save_dictionary(formal.ROOT / 'shared/dictionaries/legacy_zh.json',
-                               {'translations': {'Port': '端口'}})
-        for product in formal.PRODUCTS[1:]:
-            path = formal.ROOT / product / 'source/dictionaries/dictionary_zh.json'
-            assert json.loads(path.read_text(encoding='utf-8'))['translations']['Port'] == '端口'
-        before = (folder / 'dictionary_zh.json').read_bytes()
-        try:
-            formal.save_dictionary(formal.ROOT / 'shared/dictionaries/conflict_zh.json',
-                                   {'translations': {'Shape': '错误覆盖'}})
-        except ValueError:
-            pass
-        else:
-            raise AssertionError('Conflicting review accepted')
-        assert before == (folder / 'dictionary_zh.json').read_bytes()
-        for product in ('IlluGen', 'LiquiGen'):
-            path = formal.ROOT / product / 'source/dictionaries/dictionary_zh.json'
-            assert 'Shape' not in json.loads(path.read_text(encoding='utf-8'))['translations']
-    # The migration's complete backup provides an independent before/after
-    # comparison, including templates rather than merely counting source keys.
-    archive = ROOT / 'shared/build/archive/dictionaries-before-unify-20260926'
-    if archive.exists():
+        assert not (formal.ROOT / 'GeoGen/source/dictionaries').exists()
         for product in formal.PRODUCTS:
-            inputs = list((archive / product).glob('*_zh.json'))
-            if product != 'EmberGen': inputs += list((archive / 'shared').glob('*_zh.json'))
-            expected = merge(inputs, product)
-            actual = json.loads((ROOT / product / 'source/dictionaries/dictionary_zh.json').read_text(encoding='utf-8'))
-            assert actual == expected
-    print('PASS: one file per product, shared reviewed additions, conflict rollback, all old translations/templates preserved')
+            assert formal.load_dictionary(product)['translations']['Shape'] == '形状'
+        before = target.read_bytes()
+        for path, additions in (
+            (formal.ROOT / 'shared/dictionaries/custom_zh.json', {'translations': {'Amount':'数量'}}),
+            (formal.ROOT / 'GeoGen/source/dictionaries/x_zh.json', {'translations': {'Amount':'错误'}}),
+            (formal.ROOT / 'GeoGen/source/dictionaries/x_zh.json', {'translations': {'Blank':''}})):
+            try:
+                formal.save_dictionary(path, additions)
+            except ValueError:
+                pass
+            else:
+                raise AssertionError('Conflicting or invalid review accepted')
+            assert target.read_bytes() == before
+        formal.save_dictionary(formal.ROOT / 'EmberGen/source/dictionaries/x_zh.json',
+                               {'translations': {'Amount':'数量'}})
+        assert formal.load_dictionary('GeoGen')['translations']['Amount'] == '强度'
+        original_time = target.stat().st_mtime_ns
+        formal.save_dictionary(formal.ROOT / 'EmberGen/source/dictionaries/x_zh.json',
+                               {'translations': {'Amount':'数量'}})
+        assert target.stat().st_mtime_ns == original_time
+        command = '''import sys
+from pathlib import Path
+sys.path.insert(0, sys.argv[1])
+import formal_dictionary as f
+f.ROOT = Path(sys.argv[2])
+for i in range(12):
+    f.save_dictionary(f.dictionary_path(), {'translations': {"Concurrent " + sys.argv[3] + " " + str(i): "checked"}})
+'''
+        startup = subprocess.STARTUPINFO()
+        startup.dwFlags |= subprocess.STARTF_USESHOWWINDOW
+        workers = [subprocess.Popen([sys.executable, '-c', command, str(ROOT / 'tools'), str(formal.ROOT), str(i)],
+                                    startupinfo=startup) for i in range(4)]
+        assert all(worker.wait(timeout=30) == 0 for worker in workers)
+        actual = formal.load_dictionary('GeoGen')['translations']
+        assert all(f'Concurrent {p} {i}' in actual for p in range(4) for i in range(12))
+        assert not list(target.parent.glob('.dictionary-*.tmp'))
+    formal.ROOT = original_root
+    assert list((ROOT / 'shared/dictionaries').glob('*_zh.json')) == [formal.dictionary_path()]
+    for product in formal.PRODUCTS:
+        assert not list((ROOT / product / 'source/dictionaries').glob('*_zh.json'))
+    archive_root = ROOT / 'shared/build/archive'
+    for archive in sorted(archive_root.glob('dictionaries-before-*')):
+        for product in formal.PRODUCTS:
+            paths = sorted((archive / product).glob('*_zh.json'))
+            if not paths:
+                continue
+            if product != 'EmberGen': paths += sorted((archive / 'shared').glob('*_zh.json'))
+            old = merge(paths, product)
+            actual = formal.load_dictionary(product)
+            for kind in ('translations', 'templates'):
+                for key, value in old.get(kind, {}).items():
+                    assert actual[kind].get(key) == value, (archive.name, product, kind, key)
+    print('PASS: shared scopes, conflict rollback, unchanged-write bypass, concurrent review batches, every archived translation/template')
 
 
 if __name__ == '__main__':

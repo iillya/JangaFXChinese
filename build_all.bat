@@ -10,6 +10,9 @@ if not errorlevel 0 exit /b 1
 call "%ROOT%shared\tests\run_startup_support.bat"
 if errorlevel 1 exit /b 1
 if not errorlevel 0 exit /b 1
+call "%ROOT%shared\tests\run_shared_dictionary.bat"
+if errorlevel 1 exit /b 1
+if not errorlevel 0 exit /b 1
 call "%ROOT%shared\tests\run_exception_report.bat"
 if errorlevel 1 exit /b 1
 if not errorlevel 0 exit /b 1
@@ -37,10 +40,22 @@ if not errorlevel 0 exit /b 1
 call "%ROOT%shared\tests\run_hotpath.bat"
 if errorlevel 1 exit /b 1
 if not errorlevel 0 exit /b 1
+call "%ROOT%shared\tests\run_recent_glyphs.bat"
+if errorlevel 1 exit /b 1
+if not errorlevel 0 exit /b 1
+call "%ROOT%shared\tests\run_glyph_batch_adapters.bat"
+if errorlevel 1 exit /b 1
+if not errorlevel 0 exit /b 1
+call "%ROOT%shared\tests\run_atlas_pages.bat"
+if errorlevel 1 exit /b 1
+if not errorlevel 0 exit /b 1
 python "%ROOT%shared\tests\test_dictionary_stage.py"
 if errorlevel 1 exit /b 1
 if not errorlevel 0 exit /b 1
 python "%ROOT%shared\tests\test_formal_dictionary.py"
+if errorlevel 1 exit /b 1
+if not errorlevel 0 exit /b 1
+python "%ROOT%shared\tests\test_dictionary_migration.py"
 if errorlevel 1 exit /b 1
 if not errorlevel 0 exit /b 1
 python "%ROOT%tools\stage_sibling_runtime.py"

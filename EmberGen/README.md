@@ -35,7 +35,7 @@
 但不保证所有版本都可用。无法识别基础接口时会停止本次中文启动，原版软件仍可直接运行。
 若只有菜单或提示接口不匹配，相应功能可能不可用，其余通过检查的功能可继续加载。
 
-随附词典目前包含 **4,884 个不同的匹配词条**，包括部分枚举和命令的不同显示写法。
+四款共用词典目前包含 **12,384 个不同的匹配词条和 18 个动态模板**，包括部分枚举和命令的不同显示写法。
 这不是全界面覆盖率：新增功能、在线资讯、动态提示仍可能出现英文。用户自行命名的工程、
 节点、路径和资源名称通常保留原文。部分长提示已加入换行处理；预设说明和个别缩放比例下的实际布局仍需视觉检查。
 
@@ -88,19 +88,19 @@
 
 ## 词典与反馈
 
-正式词典统一为 `ChineseLauncher\translations\dictionary_zh.json`，包含全部现有译文。
+四款共用同一个大词典，安装至各软件的 `ChineseLauncher\translations\dictionary_zh.json`。
 升级会先备份旧版随附的分散词典至 `%LOCALAPPDATA%\JangaFXChinese\EmberGen\dictionary-backups`，再移出加载目录；自建词典保留。
 安装后的词典位于 `ChineseLauncher\translations`，加载文件名以 `_zh.json` 结尾的 UTF-8 JSON 文件。
 新增或修改词典后需要重新启动中文版本。各文件按名称顺序加载，后加载的非空译文覆盖同名词条。
 格式错误的文件会跳过并记入日志；空译文不会替换原文。
-词典的 `translations` 保存普通词条，也支持其中已审核的带变量文本；`templates` 可单独保存动态模板。
+词典的 `translations` 保存通用词条，`templates` 保存动态模板；`products` 保存同名词条的各软件专属翻译，启动时按当前软件覆盖通用值。
 模板中的占位符必须与英文一致。同一文件的 `templates` 优先用于动态匹配，后续文件的非空同名条目可覆盖它。
 
 [作者 Bilibili 页面](https://space.bilibili.com/281243426)
 
 源码、构建和诊断说明见 [开发说明](docs/development.md)。
 
-项目中的正式词典统一放在 `source/dictionaries`；四款共用的文字处理代码放在仓库 `shared/text`。
+四款共用一个大词典，源码在仓库 `shared/dictionaries/dictionary_zh.json`；四款共用的文字处理代码放在仓库 `shared/text`。
 根目录 `build.bat` 用于编译打包，完成的安装包统一放在 `dist`。
 
 ## 查词与性能

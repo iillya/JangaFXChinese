@@ -12,6 +12,48 @@
 
 namespace JangaFXLauncher {
 
+struct StartupWait {
+    DWORD remoteWait = WAIT_FAILED;
+    DWORD loadResult = 0;
+    DWORD readyWait = WAIT_FAILED;
+    bool ready() const noexcept { return readyWait == WAIT_OBJECT_0; }
+};
+
+inline bool modulePresent(DWORD processId, const std::wstring& path) noexcept {
+    HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPMODULE | TH32CS_SNAPMODULE32, processId);
+    if (snapshot == INVALID_HANDLE_VALUE) return false;
+    MODULEENTRY32W module{};
+    module.dwSize = sizeof(module);
+    bool found = false;
+    if (Module32FirstW(snapshot, &module)) {
+        do {
+            if (_wcsicmp(module.szExePath, path.c_str()) == 0) { found = true; break; }
+        } while (Module32NextW(snapshot, &module));
+    }
+    CloseHandle(snapshot);
+    return found;
+}
+
+inline StartupWait waitForHook(HANDLE process, DWORD processId, HANDLE thread,
+                              HANDLE ready, HANDLE failed, const std::wstring& dll,
+                              DWORD timeout = 30000) noexcept {
+    StartupWait result;
+    if (!thread || !ready || !failed) return result;
+    const ULONGLONG deadline = GetTickCount64() + timeout;
+    HANDLE loading[] = {thread, process};
+    result.remoteWait = WaitForMultipleObjects(2, loading, FALSE, timeout);
+    if (result.remoteWait != WAIT_OBJECT_0 || !GetExitCodeThread(thread, &result.loadResult)) return result;
+    // GetExitCodeThread exposes only the low DWORD of LoadLibraryW's HMODULE.
+    // Zero can still be a valid 64-bit module; prove that exact DLL is loaded
+    // before waiting for its ready signal. Real load failures remain immediate.
+    if (!result.loadResult && !modulePresent(processId, dll)) return result;
+    HANDLE events[] = {ready, failed, process};
+    const ULONGLONG now = GetTickCount64();
+    const DWORD remaining = now < deadline ? static_cast<DWORD>(deadline - now) : 0;
+    result.readyWait = WaitForMultipleObjects(3, events, FALSE, remaining);
+    return result;
+}
+
 inline std::wstring parentDirectory(const std::wstring& path) {
     const size_t slash = path.find_last_of(L"\\/");
     return slash == std::wstring::npos ? L"" : path.substr(0, slash);

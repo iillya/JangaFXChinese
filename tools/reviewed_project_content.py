@@ -6,7 +6,7 @@ property names and technical brand identifiers are intentionally omitted.
 
 import json
 from pathlib import Path
-from formal_dictionary import save_dictionary
+from formal_dictionary import save_dictionary, load_dictionary
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -843,12 +843,7 @@ def apply(product: str, entries: dict[str, str]) -> int:
     inventory = ROOT / product / "build" / "analysis" / "project-strings.json"
     observed = {item["text"] for item in json.loads(inventory.read_text(encoding="utf-8"))["strings"]}
     output = folder / "dictionary_project_content_zh.json"
-    existing = {}
-    files = [p for p in folder.glob("*_zh.json") if p != output]
-    if product != "EmberGen":
-        files += list((ROOT / "shared" / "dictionaries").glob("*_zh.json"))
-    for path in files:
-        existing.update(json.loads(path.read_text(encoding="utf-8"))["translations"])
+    existing = load_dictionary(product)['translations']
     for key, value in entries.items():
         if key not in observed:
             raise ValueError(f"{product}: source not in installed projects: {key!r}")

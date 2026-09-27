@@ -14,14 +14,14 @@ def extract(host):
     sections = host['sections']
     found = {}
     for section in sections:
-        if section['name'] not in ('.rdata', '.data'):
+        if section['name'] not in ('.rdata', '.data', '.odinti'):
             continue
         for off in range(section['raw'], section['raw'] + section['raw_size'] - 15, 8):
             ptr, length = struct.unpack_from('<QQ', data, off)
             if not 1 <= length <= 12000:
                 continue
             rva = ptr - base
-            target = next((s for s in sections if s['name'] in ('.rdata', '.data') and s['rva'] <= rva and rva + length <= s['rva'] + s['raw_size']), None)
+            target = next((s for s in sections if s['name'] in ('.rdata', '.data', '.odinti') and s['rva'] <= rva and rva + length <= s['rva'] + s['raw_size']), None)
             if target is None:
                 continue
             start = target['raw'] + rva - target['rva']

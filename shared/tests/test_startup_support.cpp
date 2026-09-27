@@ -3,6 +3,7 @@
 #include "../runtime/hook_transaction.h"
 #include "../runtime/dictionary_loader.h"
 #include "../runtime/scoped_state.h"
+#include "../runtime/launcher_support.h"
 #include <cassert>
 #include <iostream>
 #include <stdexcept>
@@ -21,6 +22,44 @@ struct Transactions {
 };
 void original() {}
 void replacement() {}
+
+struct WaitProbe { HANDLE ready, failed; unsigned signal; DWORD code; };
+DWORD WINAPI signalStartup(void* pointer) {
+    const auto& probe = *static_cast<WaitProbe*>(pointer);
+    if (probe.signal == 1) SetEvent(probe.ready);
+    if (probe.signal == 2) SetEvent(probe.failed);
+    return probe.code;
+}
+void startupWaits() {
+    HANDLE ready = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    HANDLE failed = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    HANDLE process = OpenProcess(SYNCHRONIZE, FALSE, GetCurrentProcessId());
+    assert(ready && failed && process);
+    const auto module = JangaFXPaths::moduleFilename(GetModuleHandleW(L"kernel32.dll"));
+    assert(JangaFXLauncher::modulePresent(GetCurrentProcessId(), module));
+    for (const auto probe : {WaitProbe{ready,failed,1,0}, WaitProbe{ready,failed,2,1}, WaitProbe{ready,failed,0,1}}) {
+        ResetEvent(ready); ResetEvent(failed);
+        auto context = probe;
+        HANDLE thread = CreateThread(nullptr,0,signalStartup,&context,0,nullptr);
+        assert(thread);
+        assert(WaitForSingleObject(thread,2000) == WAIT_OBJECT_0);
+        const auto result = JangaFXLauncher::waitForHook(process,GetCurrentProcessId(),thread,ready,failed,module,25);
+        assert(result.remoteWait == WAIT_OBJECT_0);
+        if (probe.signal == 1) assert(result.ready() && result.loadResult == 0);
+        if (probe.signal == 2) assert(result.readyWait == WAIT_OBJECT_0+1 && !result.ready());
+        if (!probe.signal) assert(result.readyWait == WAIT_TIMEOUT && !result.ready());
+        CloseHandle(thread);
+    }
+    ResetEvent(ready); ResetEvent(failed);
+    WaitProbe context{ready,failed,1,0};
+    HANDLE thread = CreateThread(nullptr,0,signalStartup,&context,0,nullptr);
+    assert(thread);
+    assert(WaitForSingleObject(thread,2000) == WAIT_OBJECT_0);
+    const auto missing = JangaFXLauncher::waitForHook(process,GetCurrentProcessId(),thread,ready,failed,L"not-loaded-test.dll",25);
+    assert(!missing.ready() && missing.readyWait == WAIT_FAILED);
+    CloseHandle(thread); CloseHandle(ready); CloseHandle(failed); CloseHandle(process);
+    std::cout << "PASS: shared startup deadline, verified module with zero low DWORD, missing DLL, explicit failure and timeout\n";
+}
 
 void transactions() {
     auto* function = original;
@@ -89,4 +128,4 @@ void dictionaries() {
     std::cout << "PASS: all _zh dictionaries, deterministic overrides, blank preservation and malformed isolation\n";
 }
 } // namespace
-int main() { transactions(); states(); dictionaries(); }
+int main() { transactions(); states(); dictionaries(); startupWaits(); }

@@ -6,7 +6,7 @@ Host project/preset files are never modified.
 
 import json
 from pathlib import Path
-from formal_dictionary import save_dictionary
+from formal_dictionary import save_dictionary, load_dictionary
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -176,12 +176,7 @@ def apply(product: str, reviewed: dict[str, str]) -> int:
     source = INSTALLED / product / "node_presets"
     observed = {path.stem for path in source.rglob("*.node_preset")}
     dictionary_dir = ROOT / product / "source" / "dictionaries"
-    existing = {}
-    paths = list(dictionary_dir.glob("*_zh.json")) + list(
-        (ROOT / "shared" / "dictionaries").glob("*_zh.json")
-    )
-    for path in paths:
-        existing.update(json.loads(path.read_text(encoding="utf-8"))["translations"])
+    existing = load_dictionary(product)['translations']
     for key, value in reviewed.items():
         if key not in observed:
             raise ValueError(f"{product}: absent installed node preset: {key!r}")

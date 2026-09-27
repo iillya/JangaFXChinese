@@ -421,13 +421,13 @@ int main(int argc, char** argv) {
     size_t total = 0, templates = 0;
     if (argc > 1) {
         for (const auto& item : std::filesystem::directory_iterator(argv[1])) {
-            if (item.path().extension() != ".json") continue;
+            if (item.path().filename() != "dictionary_zh.json") continue;
             std::ifstream in(item.path(), std::ios::binary);
             std::string json((std::istreambuf_iterator<char>(in)), {});
             EmberGenChineseJson::DictionaryDocument parsed;
-            assert(EmberGenChineseJson::parseDictionaryDocument(json, parsed));
+            assert(EmberGenChineseJson::Parser(std::move(json)).parseDictionaryDocument(parsed, "EmberGen"));
             total += parsed.translations.size();
-            for (const auto& pair : parsed.translations) {
+            for (const auto* entries : {&parsed.translations, &parsed.templates}) for (const auto& pair : *entries) {
                 verifyText(pair.second);
                 DisplayTemplates single;
                 if (!single.add(pair.first, pair.second)) continue;
@@ -449,5 +449,6 @@ int main(int argc, char** argv) {
             }
         }
     }
+    assert(argc == 2 && total > 0 && templates >= 18);
     std::cout << "PASS: dictionary entries=" << total << ", dynamic templates=" << templates << '\n';
 }

@@ -4,8 +4,7 @@
   "default": "JangaFX\\EmberGen",
   "payload": {
     "EmberGenChineseHook.dll": "build/out/EmberGenChineseHook.dll",
-    "EmberGenChineseLauncher.exe": "build/out/EmberGenChineseLauncher.exe",
-    "translations/dictionary_zh.json": "source/dictionaries/dictionary_zh.json"
+    "EmberGenChineseLauncher.exe": "build/out/EmberGenChineseLauncher.exe"
   },
   "id": "EmberGenChinese"
 }

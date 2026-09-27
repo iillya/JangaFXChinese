@@ -31,9 +31,12 @@ def payload_entries(runtime_dir=None):
     cfg = json.loads((HERE / 'installer_product.json').read_text(encoding='utf-8'))
     entries = []
     payload = dict(cfg['payload'])
-    for dictionary in sorted((ROOT / 'source/dictionaries').glob('*_zh.json')):
+    dictionaries = sorted((ROOT.parent / 'shared/dictionaries').glob('*_zh.json'))
+    if [path.name for path in dictionaries] != ['dictionary_zh.json']:
+        raise ValueError('Expected one formal shared dictionary')
+    for dictionary in dictionaries:
         name = 'translations/' + dictionary.name
-        relative = dictionary.relative_to(ROOT).as_posix()
+        relative = '../' + dictionary.relative_to(ROOT.parent).as_posix()
         if name in payload and payload[name] != relative:
             raise ValueError(f'Conflicting dictionary payload: {name}')
         payload[name] = relative
@@ -43,7 +46,7 @@ def payload_entries(runtime_dir=None):
         source = ROOT / relative
         if runtime_dir and name in ('EmberGenChineseHook.dll', 'EmberGenChineseLauncher.exe'):
             source = runtime_dir / name
-        if source.is_symlink() or not source.is_file() or not source.resolve().is_relative_to(ROOT):
+        if source.is_symlink() or not source.is_file() or not source.resolve().is_relative_to(ROOT.parent):
             raise ValueError(f'Unsafe/missing payload: {source}')
         data = source.read_bytes()
         if name == 'EmberGenChineseHook.dll' and b'EmberGenChineseProfileBuild\0' in data:
@@ -96,6 +99,9 @@ def main():
     support = ROOT / 'build/inno/support.dll'
     if not support.is_file(): parser.error('Build support.dll first: source/tools/build_installer.bat')
     entries = payload_entries(args.runtime_dir.resolve() if args.runtime_dir else None)
+    current_dictionaries = ';' + ';'.join(name.rsplit('\\', 1)[-1].casefold()
+        for name, _, _ in entries if name.startswith('translations\\') and
+        name.endswith('_zh.json')) + ';'
     files, code = includes(entries)
     build = ROOT / 'build/inno'
     with tempfile.TemporaryDirectory(prefix='package-', dir=build) as temporary:
@@ -104,7 +110,8 @@ def main():
         files_path.write_text(files, encoding='utf-8-sig')
         code_path.write_text(code, encoding='utf-8-sig')
         command = [str(args.iscc), f'/DPayloadInclude={files_path}', f'/DPayloadCode={code_path}',
-                   f'/DSupportDll={support}', f'/DPackageOutput={stage}', f'/DPackageVersion={args.version}']
+                   f'/DSupportDll={support}', f'/DPackageOutput={stage}', f'/DPackageVersion={args.version}',
+                   '/DCurrentDictionaryNames=' + current_dictionaries.replace("'", "''")]
         if args.test_mode: command.append('/DTestMode=1')
         command.append(str(HERE / (cfg['id'] + '.iss')))
         subprocess.run(command, check=True, cwd=HERE)

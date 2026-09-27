@@ -3,6 +3,9 @@ import hashlib
 import json
 import re
 from pathlib import Path
+import sys
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "tools"))
+from formal_dictionary import load_dictionary, dictionary_path
 
 ROOT = Path(__file__).resolve().parents[2]
 FORMAT = re.compile(r'(?<![0-9])%(?:[-+ #0]*\d*(?:\.\d+)?)[diuxXofFeEgGsqv](?![A-Za-z])')
@@ -17,8 +20,8 @@ def unique_object(pairs):
 
 def main():
     merged, counts, duplicates = {}, {}, 0
-    for path in sorted((ROOT / 'source/dictionaries').glob('*_zh.json')):
-        entries = json.loads(path.read_text(encoding='utf-8'), object_pairs_hook=unique_object)['translations']
+    for path in [dictionary_path()]:
+        entries = load_dictionary('EmberGen')['translations']
         counts[path.name] = len(entries)
         for source, target in entries.items():
             assert isinstance(target, str) and target.strip(), (path.name, source)
@@ -31,7 +34,7 @@ def main():
                 duplicates += 1
             merged[source] = target
     product = json.loads((ROOT / 'source/installer/installer_product.json').read_text(encoding='utf-8'))
-    assert set(counts) == {Path(k).name for k in product['payload'] if k.startswith('translations/')}
+    assert set(counts) == {'dictionary_zh.json'}
     inventory = json.loads((ROOT / 'build/analysis/host.json').read_text(encoding='utf-8'))
     descriptors = json.loads((ROOT / 'build/analysis/odin-strings.json').read_text(encoding='utf-8'))
     reviewed = Path(__file__).with_name('reviewed_ui.tsv').read_text(encoding='utf-8').splitlines()
@@ -49,7 +52,7 @@ def main():
         'limits': ['Network news content changes independently of the binary.',
                    'User project names, paths and identifiers are intentionally preserved.',
                    'Static dictionary coverage is not proof of every runtime screen being translated.'],
-        'sha256': {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in (ROOT / 'source/dictionaries').glob('*_zh.json')},
+        'sha256': {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in [dictionary_path()]},
     }
     (ROOT / 'build/analysis/dictionary-audit.json').write_text(json.dumps(report, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
     print(json.dumps(report, ensure_ascii=False, indent=2))

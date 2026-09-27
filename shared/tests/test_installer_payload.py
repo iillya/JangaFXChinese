@@ -39,7 +39,7 @@ def main():
             shutil.copy2(source / 'JangaFXChineseHook.dll', hook)
             original_root = installer.ROOT
             fixture = stage / 'fixture'
-            formal = fixture / product / 'source/dictionaries'
+            formal = fixture / 'shared/dictionaries'
             formal.mkdir(parents=True)
             for path in (stage / 'translations').glob('*_zh.json'):
                 shutil.copy2(path, formal / path.name)

@@ -7,7 +7,7 @@ strings and existing dictionary keys so each batch is reviewable and repeatable.
 import json
 import re
 from pathlib import Path
-from formal_dictionary import save_dictionary
+from formal_dictionary import save_dictionary, load_dictionary
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -21,12 +21,7 @@ def apply(product: str, additions: dict[str, str]) -> int:
         inventory = base / "build" / "analysis" / "1.2.12" / "odin-strings.json"
     observed = {entry["text"] for entry in json.loads(inventory.read_text(encoding="utf-8"))}
     dictionaries = base / "source" / "dictionaries"
-    existing = {}
-    loaded_files = list(dictionaries.glob("*_zh.json"))
-    if product != "EmberGen":
-        loaded_files += list((ROOT / "shared" / "dictionaries").glob("*_zh.json"))
-    for path in loaded_files:
-        existing.update(json.loads(path.read_text(encoding="utf-8")).get("translations", {}))
+    existing = load_dictionary(product)['translations']
     for source, translation in additions.items():
         if source not in observed:
             raise ValueError(f"{product}: absent from installed inventory: {source!r}")
@@ -37,7 +32,7 @@ def apply(product: str, additions: dict[str, str]) -> int:
         if PLACEHOLDER.findall(source) != PLACEHOLDER.findall(translation):
             raise ValueError(f"{product}: format placeholders changed: {source!r}")
     target = dictionaries / "dictionary_zh.json"
-    data = json.loads(target.read_text(encoding="utf-8"))
+    data = load_dictionary(product)
     pending = {key: value for key, value in additions.items() if key not in existing}
     data["translations"].update(pending)
     save_dictionary(target, data)

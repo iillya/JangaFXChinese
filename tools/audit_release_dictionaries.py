@@ -7,6 +7,7 @@ well in the host. Runtime and visual checks remain separate.
 import hashlib
 import json
 from pathlib import Path
+from formal_dictionary import load_dictionary, validate_document
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -27,10 +28,10 @@ def unique_object(pairs):
 
 
 def audit(product: str) -> tuple[int, int, int]:
-    source = ROOT / product / "source/dictionaries"
+    source = ROOT / "shared/dictionaries"
     files = sorted(source.glob("*_zh.json"))
-    if product != "EmberGen":
-        files += sorted((ROOT / "shared/dictionaries").glob("*_zh.json"))
+    if [path.name for path in files] != ['dictionary_zh.json']:
+        raise ValueError('Expected exactly one shared formal dictionary')
     expected = {path.name: path for path in files}
     if len(expected) != len(files):
         raise ValueError(f"{product}: duplicate dictionary filename")
@@ -60,9 +61,10 @@ def audit(product: str) -> tuple[int, int, int]:
     duplicates = 0
     for path in files:
         document = json.loads(path.read_text(encoding="utf-8-sig"), object_pairs_hook=unique_object)
+        validate_document(document)
         if document.get("language") != "zh-CN" or not isinstance(document.get("translations"), dict):
             raise ValueError(f"{product}: invalid dictionary schema: {path.name}")
-        for key, value in document["translations"].items():
+        for key, value in load_dictionary(product)["translations"].items():
             if not isinstance(key, str) or not key or not isinstance(value, str) or not value.strip():
                 raise ValueError(f"{product}: blank or invalid entry in {path.name}: {key!r}")
             if key in translations:

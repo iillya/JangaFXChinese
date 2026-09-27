@@ -95,27 +95,13 @@ int APIENTRY wWinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE,
     }
     const bool remoteThreadCreated = remoteThread != nullptr;
 
-    bool hookReady = false;
-    DWORD remoteLoadResult = 0;
-    DWORD remoteWaitResult = WAIT_FAILED;
-    DWORD readyWaitResult = WAIT_FAILED;
-    if (remoteThread) {
-        constexpr DWORD kStartupTimeoutMs = 30000;
-        const ULONGLONG deadline = GetTickCount64() + kStartupTimeoutMs;
-        HANDLE loading[] = {remoteThread, processInfo.hProcess};
-        remoteWaitResult = WaitForMultipleObjects(2, loading, FALSE, kStartupTimeoutMs);
-        if (remoteWaitResult == WAIT_OBJECT_0)
-            GetExitCodeThread(remoteThread, &remoteLoadResult);
-        CloseHandle(remoteThread);
-        if (remoteWaitResult == WAIT_OBJECT_0 && remoteLoadResult != 0) {
-            HANDLE events[] = {readyEvent, failedEvent, processInfo.hProcess};
-            const ULONGLONG now = GetTickCount64();
-            const DWORD remaining = now < deadline ? static_cast<DWORD>(deadline - now) : 0;
-            readyWaitResult = readyEvent && failedEvent ?
-                WaitForMultipleObjects(3, events, FALSE, remaining) : WAIT_FAILED;
-            hookReady = readyWaitResult == WAIT_OBJECT_0;
-        }
-    }
+    const auto wait = JangaFXLauncher::waitForHook(processInfo.hProcess, processInfo.dwProcessId,
+        remoteThread, readyEvent, failedEvent, dllPath);
+    const DWORD remoteLoadResult = wait.loadResult;
+    const DWORD remoteWaitResult = wait.remoteWait;
+    const DWORD readyWaitResult = wait.readyWait;
+    bool hookReady = wait.ready();
+    if (remoteThread) CloseHandle(remoteThread);
 
     // --- Finish: resume or abort --------------------------------------------
     if (hookReady && ResumeThread(processInfo.hThread) != static_cast<DWORD>(-1)) {

@@ -32,6 +32,12 @@ int main(int argc, char** argv) {
     catalog.options.enabled = false;
     assert(!catalog.fuzzy("Turbulence Intensitty"));
     assert(catalog.equivalent("Turbulence_Intensity").translation == &chinese);
+    Catalog disabled;
+    disabled.options.enabled = false;
+    disabled.add("Turbulence Intensity", chinese);
+    disabled.finalize();
+    assert(disabled.equivalent("TURBULENCE_INTENSITY").translation == &chinese);
+    assert(!disabled.fuzzy("Turbulence Intensitty"));
     assert(normalize("Straße\u00a0Σ") == "strasse σ");
     assert(normalize(std::string("bad\xc0\x80",5)).empty());
     Catalog conflicting;
@@ -122,20 +128,24 @@ int main(int argc, char** argv) {
                   << "ms hits=" << cachedHits << " (lookup component only)\n";
     }
     size_t exact = 0, aliases = 0;
-    for (int arg = 1; arg < argc; ++arg) {
+    assert(argc == 2);
+    for (const auto* product : {"EmberGen", "GeoGen", "IlluGen", "LiquiGen"}) {
         cache = {};
         std::unordered_map<std::string, std::string> dictionary;
-        for (const auto& file : std::filesystem::directory_iterator(argv[arg])) {
-            if (file.path().extension() != ".json") continue;
+        for (const auto& file : std::filesystem::directory_iterator(argv[1])) {
+            if (file.path().filename() != "dictionary_zh.json") continue;
             std::ifstream in(file.path(), std::ios::binary);
             std::string json((std::istreambuf_iterator<char>(in)), {});
             EmberGenChineseJson::DictionaryDocument doc;
-            assert(EmberGenChineseJson::parseDictionaryDocument(json, doc));
+            assert(EmberGenChineseJson::Parser(std::move(json)).parseDictionaryDocument(doc, product));
             for (auto& item : doc.translations) if (!item.second.empty()) dictionary.insert(std::move(item));
         }
         EmberGenChinese::TranslationIndex realIndex;
         for (const auto& item : dictionary) realIndex.emplace(item.first, &item.second);
+        const auto initBegin = std::chrono::steady_clock::now();
         JangaFXDisplay::Lookup real; real.initialize(realIndex, templates);
+        const double initMs = std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-initBegin).count();
+        assert(dictionary.size() >= 12000);
         for (const auto& item : dictionary) {
             const auto r = real.find(item.first, cache, generated);
             assert(r.translated && r.text == item.second); ++exact;
@@ -153,7 +163,8 @@ int main(int argc, char** argv) {
             hits += real.find("Turbulence Intensitty", cache, generated).cached ? 1 : 0;
         assert(hits == 99999);
         const double ms = std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-start).count();
-        std::cout << argv[arg] << ": cached lookup x100000=" << ms << "ms conflicts=" << real.matching.conflicts() << '\n';
+        std::cout << product << ": keys=" << dictionary.size() << " startup index=" << initMs
+                  << "ms cached lookup x100000=" << ms << "ms conflicts=" << real.matching.conflicts() << '\n';
         cache = {};
     }
     std::cout << "PASS: Houdini matching guards, ambiguity, cache lifetime; exact=" << exact << " aliases=" << aliases << '\n';

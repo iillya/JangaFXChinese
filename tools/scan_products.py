@@ -27,7 +27,6 @@ def main():
         run(tools / 'extract_ui_inventory.py', '--inventory-dir', output)
         run(tools / 'analyze_host.py', '--inventory-dir', output, 'text')
     run(ROOT / 'tools/record_text_targets.py')
-    run(ROOT / 'tools/seed_shared_translations.py')
 
 
 if __name__ == '__main__':

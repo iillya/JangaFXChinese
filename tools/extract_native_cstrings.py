@@ -30,7 +30,7 @@ def extract(product):
     descriptors = {entry["rva"]: len(entry["text"].encode("utf-8")) for entry in
                    json.loads((directory / "odin-strings.json").read_text(encoding="utf-8"))}
     references = defaultdict(set)
-    for section in literals:
+    for section in (s for s in sections if s['name'] in ('.rdata', '.data', '.odinti')):
         for offset in range(section["raw"], section["raw"] + section["raw_size"] - 7, 8):
             target = struct.unpack_from("<Q", data, offset)[0] - base
             if any(s["rva"] <= target < s["rva"] + s["raw_size"] for s in literals):

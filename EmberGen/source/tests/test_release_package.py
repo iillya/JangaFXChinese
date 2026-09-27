@@ -12,7 +12,7 @@ packager = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(packager)
 
 entries = packager.payload_entries()
-expected_dictionaries = {f"translations\\{path.name}" for path in (ROOT / 'source/dictionaries').glob('*_zh.json')}
+expected_dictionaries = {f"translations\\{path.name}" for path in (ROOT.parent / 'shared/dictionaries').glob('*_zh.json')}
 assert {name for name, _, _ in entries if name.startswith('translations\\')} == expected_dictionaries
 assert len(entries) == len(expected_dictionaries) + 2
 assert not any('presentmon' in name.lower() for name, _, _ in entries)
@@ -24,23 +24,26 @@ with tempfile.TemporaryDirectory(prefix='release-check-', dir=parent) as tempora
     for filename in ('EmberGenChineseHook.dll', 'EmberGenChineseLauncher.exe'):
         shutil.copy2(ROOT / 'build/out' / filename, runtime / filename)
     assert len(packager.payload_entries(runtime)) == len(entries)
-    # A new suffix-matching dictionary must not require a manual manifest edit.
+    # A review tool must not silently recreate multiple formal dictionaries.
     original_root = packager.ROOT
-    fixture = runtime / 'fixture'
+    fixture = runtime / 'fixture/EmberGen'
     cfg = json.loads((packager.HERE / 'installer_product.json').read_text(encoding='utf-8'))
     # Include auto-discovered suffix dictionaries as well as config entries.
     for _, source, _ in entries:
-        relative = source.relative_to(original_root)
-        target = fixture / relative
+        relative = source.relative_to(original_root.parent)
+        target = fixture.parent / relative
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(source, target)
-    extra = fixture / 'source/dictionaries/custom_zh.json'
+    extra = fixture.parent / 'shared/dictionaries/custom_zh.json'
     extra.write_text('{"translations":{"Custom":"自定义"}}', encoding='utf-8')
     try:
         packager.ROOT = fixture
-        discovered = packager.payload_entries()
-        assert 'translations\\custom_zh.json' in {name for name, _, _ in discovered}
-        assert len(discovered) == len(entries) + 1
+        try:
+            packager.payload_entries()
+        except ValueError as error:
+            assert 'one formal' in str(error)
+        else:
+            raise AssertionError('Split formal dictionary accepted')
     finally:
         packager.ROOT = original_root
     for filename, marker in (

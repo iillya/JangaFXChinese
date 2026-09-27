@@ -12,7 +12,7 @@ import hashlib
 import io
 import json
 from pathlib import Path
-from formal_dictionary import save_dictionary
+from formal_dictionary import save_dictionary, load_dictionary
 import re
 import struct
 import sys
@@ -41,17 +41,10 @@ def analysis(product):
 
 
 def dictionaries(product):
-    files = list((ROOT / product / 'source/dictionaries').glob('*_zh.json'))
-    if product != 'EmberGen':
-        files += list((ROOT / 'shared/dictionaries').glob('*_zh.json'))
-    result = {}
-    for path in sorted(files):
-        for key, target in read(path)['translations'].items():
-            if not isinstance(target, str) or not target.strip():
-                raise ValueError(f'{path}: empty translation {key!r}')
-            if key in result and result[key] != target:
-                raise ValueError(f'{path}: conflicting translation {key!r}')
-            result[key] = target
+    result = load_dictionary(product)['translations']
+    for key, target in result.items():
+        if not isinstance(target, str) or not target.strip():
+            raise ValueError(f'{product}: empty translation {key!r}')
     return result
 
 

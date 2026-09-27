@@ -8,5 +8,5 @@ if not exist "%ROOT%\shared\build\tests" mkdir "%ROOT%\shared\build\tests"
 cl /nologo /O2 /MT /W4 /WX /EHsc /std:c++17 /utf-8 "%~dp0test_matching.cpp" /Fo"%ROOT%\shared\build\tests\test_matching.obj" /Fe:"%ROOT%\shared\build\tests\test_matching.exe"
 if errorlevel 1 exit /b 1
 if not errorlevel 0 exit /b 1
-"%ROOT%\shared\build\tests\test_matching.exe" "%ROOT%\EmberGen\source\dictionaries" "%ROOT%\GeoGen\source\dictionaries" "%ROOT%\IlluGen\source\dictionaries" "%ROOT%\LiquiGen\source\dictionaries"
+"%ROOT%\shared\build\tests\test_matching.exe" "%ROOT%\shared\dictionaries"
 exit /b %errorlevel%

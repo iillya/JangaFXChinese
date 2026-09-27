@@ -9,7 +9,7 @@ import hashlib
 import json
 import re
 from pathlib import Path
-from formal_dictionary import save_dictionary
+from formal_dictionary import save_dictionary, load_dictionary
 from extract_project_strings import strings as project_strings
 from reviewed_native_help import REVIEWED as NATIVE_HELP
 
@@ -516,12 +516,7 @@ def apply():
         sources = visible_sources(product)
         all_sources.update(sources)
         folder = ROOT / product / "source/dictionaries"
-        files = list(folder.glob("*_zh.json"))
-        if product != "EmberGen":
-            files += list((ROOT / "shared/dictionaries").glob("*_zh.json"))
-        existing = {}
-        for path in files:
-            existing.update(json.loads(path.read_text(encoding="utf-8"))["translations"])
+        existing = load_dictionary(product)['translations']
         additions = {}
         for source, target in REVIEWED.items():
             if source not in sources:
@@ -532,7 +527,7 @@ def apply():
             if source not in existing:
                 additions[source] = target
         output = folder / "dictionary_zh.json"
-        document = json.loads(output.read_text(encoding="utf-8"))
+        document = load_dictionary(product)
         for original in EXPANDED_FORMATS:
             # Earlier entries from this review used English grammar captures.
             if original not in REVIEWED:

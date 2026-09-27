@@ -14,12 +14,10 @@ def stage(product, output):
     destination = (Path(output) / 'translations').resolve()
     if not destination.is_relative_to(build):
         raise ValueError('Dictionary staging must stay inside the product build directory')
-    sources = list((ROOT / product / 'source/dictionaries').glob('*_zh.json'))
-    if product != 'EmberGen':
-        sources += list((ROOT / 'shared/dictionaries').glob('*_zh.json'))
+    sources = list((ROOT / 'shared/dictionaries').glob('*_zh.json'))
     names = [path.name.casefold() for path in sources]
-    if not sources or len(names) != len(set(names)):
-        raise ValueError(f'{product}: missing or duplicate dictionary filenames')
+    if names != ['dictionary_zh.json']:
+        raise ValueError(f'{product}: expected one shared formal dictionary')
     # Validate the entire input list before deleting any old staged file.
     for path in sources:
         if not path.is_file() or path.is_symlink():

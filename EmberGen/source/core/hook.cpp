@@ -19,6 +19,9 @@
 #include "../../../shared/text/render_cache.h"
 #include "../../../shared/text/outline_reuse.h"
 #include "../../../shared/text/pixel_size_reuse.h"
+#include "../../../shared/text/recent_glyphs.h"
+#include "../../../shared/text/atlas_pages.h"
+#include "../../../shared/runtime/atlas_resolver.h"
 #include <algorithm>
 #include <unordered_map>
 #include "../../../shared/text/display_templates.h"
@@ -52,6 +55,8 @@ const void* prefillCaller = nullptr;
 thread_local bool initializingReplacementFont = false;
 std::vector<char> regularFont, boldFont;
 bool shareReplacementFonts = true;
+bool batchRecentGlyphs = true;
+thread_local JangaFXText::RecentGlyphs recentGlyphs;
 std::unordered_map<std::string, std::string> dictionary;
 EmberGenChinese::TranslationIndex exactDictionary;
 bool diagnosticsEnabled = false;
@@ -102,17 +107,31 @@ __declspec(noinline) int hookLoadOutline(void* face, unsigned glyph, int flags) 
         [](void* candidate) {
             return EmberGenChinese::replacementOutlineFace(candidate, regularFont.data(), boldFont.data());
         }, &reused);
+    JangaFXAtlas::rendered(face,flags,result);
     if (reused) EmberGenProfile::outlineReused();
     return result;
 }
-#ifdef EMBERGEN_PROFILE_BUILD
 using GlyphBuild = void* (*)(void*, int, int, void*);
 GlyphBuild originalGlyphBuild;
-void* hookGlyphBuild(void* font, int index, int codepoint, void* context) {
-    EmberGenProfile::GlyphBuildScope profile(font);
-    return originalGlyphBuild(font, index, codepoint, context);
+using AtlasPack = void* (*)(void*,int,int,void*);
+AtlasPack originalAtlasPack = nullptr;
+bool atlasPagesInstalled = false;
+void* callPagedGlyphBuild(void* font,int index,int codepoint,void* context) {
+    const auto state = JangaFXAtlas::enter(font,0xb0);
+    void* result;
+    __try { result = originalGlyphBuild(font,index,codepoint,context); }
+    __finally { JangaFXAtlas::leave(state); }
+    return result;
 }
+void* hookGlyphBuild(void* font, int index, int codepoint, void* context) {
+#ifdef EMBERGEN_PROFILE_BUILD
+    EmberGenProfile::GlyphBuildScope profile(font);
 #endif
+    return atlasPagesInstalled ? callPagedGlyphBuild(font,index,codepoint,context) : originalGlyphBuild(font,index,codepoint,context);
+}
+void* hookAtlasPack(void* page,int width,int height,void* context) {
+    return JangaFXAtlas::fits(page,width,height) ? originalAtlasPack(page,width,height,context) : nullptr;
+}
 
 __declspec(noinline) void* hookGlyph(void* font, int codepoint, void* context) {
     if (EmberGenCompatibility::deferAsciiPrefill(initializingReplacementFont, _ReturnAddress(), prefillCaller, codepoint)) {
@@ -125,6 +144,7 @@ __declspec(noinline) void* hookGlyph(void* font, int codepoint, void* context) {
         return originalGlyph(font, codepoint, context);
     }, &hit);
     if (hit) EmberGenProfile::glyphCacheHit();
+    if (batchRecentGlyphs && result && !initializingReplacementFont) recentGlyphs.observed(font,codepoint);
     return result;
 }
 
@@ -165,6 +185,17 @@ unsigned char hookFontInit(void* renderer, const OdinString* path, const OdinStr
     if (afterCount != beforeCount && output && *output) {
         layoutCache.invalidateFont(*output);
         EmberGenProfile::fontRegistered();
+        if (batchRecentGlyphs) recentGlyphs.forgotten(*output);
+        if (batchRecentGlyphs && originalGlyph && selectedBytes == &replacement && size >= 6 && size <= 96) {
+            const unsigned weight = selectedBytes->data == boldFont.data() ? 2u : 1u;
+            const auto seed = recentGlyphs.registered(*output,renderer,weight,static_cast<unsigned>(size));
+            // Complete font_init has returned; its host-owned glyph/atlas state is ready.
+            // Generate the last observed labels together, before any draw uploads it.
+            if (EmberGenChineseMenu::enabled.load(std::memory_order_relaxed)) {
+                EmberGenChinese::ScopedFlag fontGuard(initializingReplacementFont,true);
+                for (size_t i = 0; i < seed.count; ++i) originalGlyph(*output,static_cast<int>(seed.points[i]),context);
+            }
+        }
     }
     if (diagnosticsEnabled && capturing.load(std::memory_order_relaxed) &&
         selectedBytes == &replacement && output && *output)
@@ -327,15 +358,14 @@ DWORD WINAPI worker(void*) noexcept {
         const auto outlineAddresses = EmberGenCompatibility::resolveOutlineReuse(image, moduleInfo.SizeOfImage, glyphBody);
         const auto sizeAddresses = EmberGenCompatibility::resolvePixelSizeReuse(image, moduleInfo.SizeOfImage,
             verifiedLookup.function, compatibilityLog);
-#ifdef EMBERGEN_PROFILE_BUILD
-        const auto glyphBuildAddress = EmberGenProfile::enabled ? glyphBody : nullptr;
-#endif
         if (!resolved[0] || !resolved[1]) {
             compatibilityLog << "core unavailable; no hooks installed\n";
             return fail(1);
         }
         shareReplacementFonts = JangaFXOptions::enabled(L"JANGAFX_CHINESE_SHARE_FONTS", L"EMBERGEN_CHINESE_SHARE_FONTS");
+        batchRecentGlyphs = JangaFXOptions::enabled(L"JANGAFX_CHINESE_BATCH_GLYPHS");
         compatibilityLog << "shared_replacement_fonts=" << shareReplacementFonts << '\n';
+        compatibilityLog << "batch_recent_glyphs=" << batchRecentGlyphs << '\n';
         const bool wrapAvailable = resolved[2] && resolved[3];
         const bool menuAvailable = resolved[4] && resolved[5] && resolved[6] && resolved[7];
         compatibilityLog << "core=1 wrap=" << wrapAvailable << " menu=" << menuAvailable << '\n';
@@ -355,7 +385,7 @@ DWORD WINAPI worker(void*) noexcept {
         boldFont = readFont(std::filesystem::path(windows) / "Fonts/msyhbd.ttc");
         if (regularFont.empty() || boldFont.empty()) return fail(8);
         {
-            auto result = JangaFXDictionary::load(folder / L"translations");
+            auto result = JangaFXDictionary::load(folder / L"translations", "EmberGen");
             compatibilityLog << "dictionaries_loaded=" << result.loaded
                              << " dictionaries_rejected=" << result.rejected << '\n';
             if (!result.directoryAvailable) return fail(9);
@@ -431,11 +461,21 @@ DWORD WINAPI worker(void*) noexcept {
             sizeInstalled = JangaFXHooks::install({JangaFXHooks::bind(originalSetPixelSize, hookSetPixelSize)}) == NO_ERROR;
         }
         compatibilityLog << "reuse_pixel_size_requested=" << sizeRequested << " reuse_pixel_size_hook=" << sizeInstalled << '\n';
+        if (outlineInstalled && JangaFXOptions::enabled(L"JANGAFX_CHINESE_SMALL_ATLAS")) {
+            const auto pages = JangaFXCompatibility::resolveAtlasPages(image,moduleInfo.SizeOfImage,glyphBody,false);
+            if (pages.build && pages.pack) {
+                originalGlyphBuild = reinterpret_cast<GlyphBuild>(const_cast<unsigned char*>(pages.build));
+                originalAtlasPack = reinterpret_cast<AtlasPack>(const_cast<unsigned char*>(pages.pack));
+                atlasPagesInstalled = JangaFXHooks::install({JangaFXHooks::bind(originalGlyphBuild,hookGlyphBuild),
+                    JangaFXHooks::bind(originalAtlasPack,hookAtlasPack)}) == NO_ERROR;
+            }
+        }
+        compatibilityLog << "atlas_pages=" << atlasPagesInstalled << '\n';
 #ifdef EMBERGEN_PROFILE_BUILD
         EmberGenProfile::glyphLookupAvailable = glyphInstalled;
-        bool buildProfileInstalled = false;
-        if (glyphBuildAddress) {
-            originalGlyphBuild = reinterpret_cast<GlyphBuild>(const_cast<unsigned char*>(glyphBuildAddress));
+        bool buildProfileInstalled = atlasPagesInstalled;
+        if (!buildProfileInstalled && EmberGenProfile::enabled && glyphBody) {
+            originalGlyphBuild = reinterpret_cast<GlyphBuild>(const_cast<unsigned char*>(glyphBody));
             buildProfileInstalled = JangaFXHooks::install({JangaFXHooks::bind(originalGlyphBuild, hookGlyphBuild)}) == NO_ERROR;
         }
         compatibilityLog << "glyph_build_profile=" << buildProfileInstalled << '\n';

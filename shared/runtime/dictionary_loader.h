@@ -24,7 +24,7 @@ inline bool dictionaryFilename(const std::wstring& name) noexcept {
 }
 // Read once at startup. Never poll dictionaries from the rendering path.
 // Invalid/unreadable files are isolated, and blank translations retain English.
-inline LoadResult load(const std::filesystem::path& directory) {
+inline LoadResult load(const std::filesystem::path& directory, const std::string& product = {}) {
     LoadResult result;
     std::vector<std::filesystem::path> files;
     std::error_code error;
@@ -48,7 +48,7 @@ inline LoadResult load(const std::filesystem::path& directory) {
         stream.seekg(0);
         if (!stream.read(content.data(), size)) { ++result.rejected; continue; }
         EmberGenChineseJson::DictionaryDocument next;
-        if (!EmberGenChineseJson::Parser(std::move(content)).parseDictionaryDocument(next)) {
+        if (!EmberGenChineseJson::Parser(std::move(content)).parseDictionaryDocument(next, product)) {
             ++result.rejected;
             continue;
         }

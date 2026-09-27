@@ -1,12 +1,12 @@
 # 开发与验证
 
-本次正式发布的审查与验证结论见 [v1.0.0 发布审查](release-audit-v1.0.0.md)。
+本次正式发布的审查与验证结论见 [v1.0.0 发布审查](../../docs/release_audit_v1.0.0.md)。
 
 ## 结构
 
 - `source/core/`：启动器、显示 Hook、初始化和可选诊断。
 - 仓库 `shared/text/`：四款共用词典解析、动态文本匹配、中文换行、排版与字形缓存。
-- `source/dictionaries/dictionary_zh.json`：唯一正式词典，保留原有全部人工译文。
+- 仓库 `shared/dictionaries/dictionary_zh.json`：唯一正式词典，保留原有全部人工译文。
 - `source/ui/`：EmberGen 菜单 ABI 的薄适配器；按钮、快捷键和设置窗口共用仓库 `shared/ui/`。
 - `source/compatibility/`：自动入口定位、指令指纹及依赖校验。`hook_profiles.h` 由已审查宿主生成，不应手改。
 - `source/installer/`：安装器脚本、目录校验、载荷清单和可恢复的 `.ember` 工程关联。
@@ -18,7 +18,7 @@
 - `dist/`：可分发安装包。
 
 源码不再使用仅差一个字母的 `translation` / `translations` 目录。
-安装后的 `ChineseLauncher/translations` 是既有运行时路径，由 `source/dictionaries` 打包生成，
+安装后的 `ChineseLauncher/translations` 是既有运行时路径，由仓库 `shared/dictionaries` 打包生成，
 不要把构建副本当成第二份词典源码编辑。根目录 `build.bat` 是唯一面向用户的构建入口；
 内部脚本分别命名为 `build_runtime.bat` 和 `build_installer.bat`，避免同名歧义。
 

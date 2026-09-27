@@ -21,8 +21,7 @@ def validate_payload(product, stage):
     if DIAGNOSTIC_MARKER in hook.read_bytes():
         raise ValueError(f'{product}: diagnostic hook cannot be packaged')
 
-    sources = list((ROOT / 'shared/dictionaries').glob('*_zh.json')) + list(
-        (ROOT / product / 'source/dictionaries').glob('*_zh.json'))
+    sources = list((ROOT / 'shared/dictionaries').glob('*_zh.json'))
     expected = {path.name.casefold(): path for path in sources}
     if len(expected) != len(sources):
         raise ValueError(f'{product}: duplicate source dictionary filenames')
@@ -56,7 +55,11 @@ def main():
                 .replace('@@SOURCE_ROOT@@', str(source))
                 .replace('@@OUTPUT_ROOT@@', str(output)))
         script.write_text(text, encoding='utf-8-sig')
-        subprocess.run([str(ISCC), str(script)], check=True, cwd=script.parent)
+        current_dictionaries = ';' + ';'.join(path.name.casefold() for path in sorted(
+            (source / 'build/out/translations').glob('*_zh.json'))) + ';'
+        subprocess.run([str(ISCC), '/DCurrentDictionaryNames=' +
+                        current_dictionaries.replace("'", "''"), str(script)],
+                       check=True, cwd=script.parent)
         installer = output / f'{product}Chinese-v1.0.0-Setup.exe'
         # Inno's temporary executable can carry an owner-only DACL when built
         # by a sandbox account. Inherit the release directory's normal access.

@@ -1,0 +1,2749 @@
+[
+  {
+    "names": [
+      "Render_Viewport",
+      "Render_All",
+      "Smoke",
+      "Emissive_Scattering",
+      "Emissive",
+      "Scattering",
+      "Direct_Light",
+      "Ambient_Light",
+      "Alpha",
+      "Depth",
+      "Motion_Vector",
+      "Sixpoint_TLR",
+      "Sixpoint_BBF",
+      "Sixpoint_Normal_Map",
+      "Gradient_Normal_Map",
+      "Albedo",
+      "Smoke_Mask",
+      "Flames_Mask",
+      "Temperature",
+      "Shapes_All",
+      "Shapes_Direct_Light",
+      "Shapes_Ambient_Light",
+      "Shapes_Emissive",
+      "Shapes_Scattering",
+      "Shapes_Emissive_Scattering",
+      "Shapes_Shadow_RGB",
+      "Shapes_Alpha"
+    ],
+    "products": [
+      "EmberGen"
+    ]
+  },
+  {
+    "names": [
+      "Unknown",
+      "Level_Set",
+      "Fog_Volume",
+      "Staggered"
+    ],
+    "products": [
+      "EmberGen"
+    ]
+  },
+  {
+    "names": [
+      "Random",
+      "RampUp",
+      "RampDown",
+      "RampUpDown",
+      "RampDownUp"
+    ],
+    "products": [
+      "EmberGen"
+    ]
+  },
+  {
+    "names": [
+      "None",
+      "Uniform_Color",
+      "Atmosphere",
+      "Shade"
+    ],
+    "products": [
+      "EmberGen"
+    ]
+  },
+  {
+    "names": [
+      "Rounded_Box",
+      "Capsule",
+      "Torus",
+      "Cylinder",
+      "Rounded_Cylinder",
+      "Tube",
+      "Cone",
+      "Rounded_Cone",
+      "Ellipsoid",
+      "Hemisphere",
+      "Spiral",
+      "Particle_System",
+      "Particle_System_Capsule",
+      "Noise",
+      "RT_Voxelized_Mesh",
+      "Particle_System_Impact"
+    ],
+    "products": [
+      "EmberGen"
+    ]
+  },
+  {
+    "names": [
+      "Twist",
+      "Bend",
+      "Repeat",
+      "Kifs"
+    ],
+    "products": [
+      "EmberGen"
+    ]
+  },
+  {
+    "names": [
+      "Default",
+      "Blender",
+      "Industry_Compatible"
+    ],
+    "products": [
+      "EmberGen",
+      "GeoGen",
+      "IlluGen"
+    ]
+  },
+  {
+    "names": [
+      "Raytracer",
+      "Preview",
+      "Debug",
+      "No_Render"
+    ],
+    "products": [
+      "EmberGen"
+    ]
+  },
+  {
+    "names": [
+      "Sphere",
+      "Ellipsoid",
+      "Hemisphere",
+      "Cylinder",
+      "Spiral",
+      "Torus",
+      "From_Polygons",
+      "Not_Allowed",
+      "Rounded_Box",
+      "Tube",
+      "Capsule",
+      "Rounded_Cylinder",
+      "Cone",
+      "Rounded_Cone"
+    ],
+    "products": [
+      "EmberGen"
+    ]
+  },
+  {
+    "names": [
+      "Uniform_Temperature",
+      "Random_Per_Particle",
+      "Per_Particle_Matching_Size",
+      "Per_Particle_Matching_Lifetime",
+      "Position_Based",
+      "Cycle_With_Time",
+      "Ping_Pong_With_Time",
+      "Velocity_Based"
+    ],
+    "products": [
+      "EmberGen"
+    ]
+  },
+  {
+    "names": [
+      "Uniform_Color",
+      "Random_Per_Particle",
+      "Per_Particle_Matching_Size",
+      "Per_Particle_Matching_Lifetime",
+      "Position_Based",
+      "Cycle_With_Time",
+      "Ping_Pong_With_Time",
+      "Velocity_Based"
+    ],
+    "products": [
+      "EmberGen"
+    ]
+  },
+  {
+    "names": [
+      "Uniform_Color_Modulation",
+      "Modulation_Over_Life",
+      "Modulation_Over_Size",
+      "Modulation_Over_Speed"
+    ],
+    "products": [
+      "EmberGen"
+    ]
+  },
+  {
+    "names": [
+      "Linear",
+      "ACES",
+      "Hable",
+      "Reinhard",
+      "Reinhard2",
+      "Reinhard_Jodie",
+      "Hejl",
+      "Uchimura",
+      "Lottes",
+      "ACES_fitted"
+    ],
+    "products": [
+      "EmberGen"
+    ]
+  },
+  {
+    "names": [
+      "Render_Combined",
+      "Render_Key",
+      "Render_Ambient",
+      "Render_Emissive",
+      "Render_Scattering",
+      "Render_Emissive_Scattering",
+      "Render_Alpha",
+      "Shapes_Combined",
+      "Shapes_Key",
+      "Shapes_Ambient",
+      "Shapes_Emissive",
+      "Shapes_Scattering",
+      "Shapes_Emissive_Scattering",
+      "Shapes_Shadow",
+      "Shapes_Alpha",
+      "Motion_Vector",
+      "Albedo",
+      "Depth",
+      "Smoke_mask",
+      "Temperature",
+      "Flames_mask",
+      "Normal",
+      "Derivative_Normal",
+      "SixPoints1",
+      "SixPoints2",
+      "Shapes_Shadow_RGB"
+    ],
+    "products": [
+      "EmberGen"
+    ]
+  },
+  {
+    "names": [
+      "Primary",
+      "Secondary",
+      "Tertiary"
+    ],
+    "products": [
+      "EmberGen"
+    ]
+  },
+  {
+    "names": [
+      "Constant",
+      "ShapeAligned",
+      "PointToCenter",
+      "Random"
+    ],
+    "products": [
+      "EmberGen"
+    ]
+  },
+  {
+    "names": [
+      "Linear",
+      "Quadratic_In",
+      "Quadratic_Out",
+      "Quadratic_In_Out",
+      "Cubic_In",
+      "Cubic_Out",
+      "Cubic_In_Out",
+      "Quartic_In",
+      "Quartic_Out",
+      "Quartic_In_Out",
+      "Quintic_In",
+      "Quintic_Out",
+      "Quintic_In_Out",
+      "Sine_In",
+      "Sine_Out",
+      "Sine_In_Out",
+      "Circular_In",
+      "Circular_Out",
+      "Circular_In_Out",
+      "Exponential_In",
+      "Exponential_Out",
+      "Exponential_In_Out",
+      "Elastic_In",
+      "Elastic_Out",
+      "Elastic_In_Out",
+      "Back_In",
+      "Back_Out",
+      "Back_In_Out",
+      "Bounce_In",
+      "Bounce_Out",
+      "Bounce_In_Out"
+    ],
+    "products": [
+      "GeoGen",
+      "IlluGen",
+      "LiquiGen"
+    ]
+  },
+  {
+    "names": [
+      "Power_of_2",
+      "Snap_to_unreal_terrain",
+      "Snap_to_unreal_world_partition_landscape",
+      "Snap_to_unity"
+    ],
+    "products": [
+      "GeoGen"
+    ]
+  },
+  {
+    "names": [
+      "Average",
+      "Extreme"
+    ],
+    "products": [
+      "GeoGen",
+      "IlluGen"
+    ]
+  },
+  {
+    "names": [
+      "None",
+      "Octahedral",
+      "Mercator"
+    ],
+    "products": [
+      "GeoGen",
+      "IlluGen"
+    ]
+  },
+  {
+    "names": [
+      "Millimeters",
+      "Centimeters",
+      "Inches",
+      "Feet",
+      "Meters",
+      "Kilometers"
+    ],
+    "products": [
+      "GeoGen",
+      "IlluGen",
+      "LiquiGen"
+    ]
+  },
+  {
+    "names": [
+      "Sobel",
+      "Scharr",
+      "Prewitt",
+      "Roberts_cross",
+      "Kayyali_NESW",
+      "Kayyali_SENW"
+    ],
+    "products": [
+      "GeoGen",
+      "IlluGen"
+    ]
+  },
+  {
+    "names": [
+      "Angles",
+      "Positions"
+    ],
+    "products": [
+      "GeoGen"
+    ]
+  },
+  {
+    "names": [
+      "Seconds",
+      "Frames",
+      "Loop_Divisions"
+    ],
+    "products": [
+      "GeoGen",
+      "IlluGen",
+      "LiquiGen"
+    ]
+  },
+  {
+    "names": [
+      "Front",
+      "Back",
+      "Symmetrical",
+      "Uniform"
+    ],
+    "products": [
+      "GeoGen"
+    ]
+  },
+  {
+    "names": [
+      "White",
+      "Black"
+    ],
+    "products": [
+      "GeoGen"
+    ]
+  },
+  {
+    "names": [
+      "Pulse",
+      "Noise",
+      "Random_Saw",
+      "Random_Pulse",
+      "Random_Step",
+      "Custom"
+    ],
+    "products": [
+      "GeoGen",
+      "IlluGen",
+      "LiquiGen"
+    ]
+  },
+  {
+    "names": [
+      "Flat",
+      "Follow_ground",
+      "No_offset"
+    ],
+    "products": [
+      "GeoGen"
+    ]
+  },
+  {
+    "names": [
+      "Subtract",
+      "AddSub",
+      "Multiply",
+      "Minimum",
+      "Maximum",
+      "Alpha",
+      "Soft_minimum",
+      "Soft_maximum"
+    ],
+    "products": [
+      "GeoGen",
+      "IlluGen"
+    ]
+  },
+  {
+    "names": [
+      "Linear",
+      "Aces",
+      "Hable",
+      "Reinhard",
+      "Reinhard2",
+      "Reinhard_Jodie",
+      "Hejl_Burgess",
+      "Uchimura",
+      "Lottes",
+      "Aces_fitted"
+    ],
+    "products": [
+      "GeoGen"
+    ]
+  },
+  {
+    "names": [
+      "Alpha_blend",
+      "Maximum",
+      "Smooth_maximum"
+    ],
+    "products": [
+      "GeoGen",
+      "IlluGen"
+    ]
+  },
+  {
+    "names": [
+      "Constant",
+      "OKLab",
+      "OKLCh",
+      "Spectral",
+      "HSV_Smooth",
+      "CIELAB"
+    ],
+    "products": [
+      "GeoGen",
+      "IlluGen",
+      "LiquiGen"
+    ]
+  },
+  {
+    "names": [
+      "Single_color",
+      "Two_color_interpolation",
+      "Color_gradient"
+    ],
+    "products": [
+      "GeoGen",
+      "IlluGen"
+    ]
+  },
+  {
+    "names": [
+      "Black_To_White",
+      "White_To_Black",
+      "Rainbow"
+    ],
+    "products": [
+      "GeoGen",
+      "IlluGen"
+    ]
+  },
+  {
+    "names": [
+      "Oren_Nayar",
+      "Legacy"
+    ],
+    "products": [
+      "GeoGen",
+      "IlluGen"
+    ]
+  },
+  {
+    "names": [
+      "Alpha",
+      "Minimum",
+      "Maximum",
+      "Soft_alpha",
+      "Soft_minimum",
+      "Soft_maximum"
+    ],
+    "products": [
+      "GeoGen"
+    ]
+  },
+  {
+    "names": [
+      "Medium",
+      "High",
+      "Ultra"
+    ],
+    "products": [
+      "GeoGen"
+    ]
+  },
+  {
+    "names": [
+      "Name",
+      "Modified_Date",
+      "Creation_Date"
+    ],
+    "products": [
+      "GeoGen",
+      "IlluGen",
+      "LiquiGen"
+    ]
+  },
+  {
+    "names": [
+      "Point",
+      "Line",
+      "Convex",
+      "Spline"
+    ],
+    "products": [
+      "GeoGen",
+      "IlluGen"
+    ]
+  },
+  {
+    "names": [
+      "Simple",
+      "Complex",
+      "Flat",
+      "Sphere",
+      "Convex_cuts",
+      "Voronoi"
+    ],
+    "products": [
+      "GeoGen"
+    ]
+  },
+  {
+    "names": [
+      "Batch_of_1",
+      "Batch_of_5",
+      "Batch_of_10",
+      "Batch_of_15",
+      "Batch_of_20",
+      "Batch_of_25",
+      "Batch_of_30",
+      "Batch_of_40",
+      "Batch_of_50"
+    ],
+    "products": [
+      "GeoGen"
+    ]
+  },
+  {
+    "names": [
+      "All_on",
+      "All_off",
+      "All_halfway",
+      "Ramp_up",
+      "Ramp_up_smooth",
+      "Ramp_down",
+      "Ramp_down_smooth",
+      "Ramp_up_down",
+      "Ramp_up_down_smooth",
+      "Ramp_down_up",
+      "Ramp_down_up_smooth",
+      "Ramp_up_short_left",
+      "Ramp_down_short_left",
+      "Ramp_up_short_right",
+      "Ramp_down_short_right",
+      "Ramp_up_short_middle",
+      "Ramp_down_short_middle",
+      "Ramp_slow_rising",
+      "Ramp_fast_rising"
+    ],
+    "products": [
+      "GeoGen",
+      "IlluGen",
+      "LiquiGen"
+    ]
+  },
+  {
+    "names": [
+      "Perlin",
+      "Voronoi",
+      "Extended_Polka_Dots",
+      "Spiked",
+      "Cubist",
+      "Grid_Triangulated",
+      "Jittered_Triangulated",
+      "Shard",
+      "Gabor",
+      "Reverse_Voronoi"
+    ],
+    "products": [
+      "GeoGen"
+    ]
+  },
+  {
+    "names": [
+      "Cone",
+      "Hemisphere",
+      "Pyramid",
+      "Ramp",
+      "Crescent",
+      "Crest",
+      "Uniform"
+    ],
+    "products": [
+      "GeoGen"
+    ]
+  },
+  {
+    "names": [
+      "Rainbow",
+      "Primary",
+      "Secondary",
+      "Height_blend",
+      "Checkerboard"
+    ],
+    "products": [
+      "GeoGen"
+    ]
+  },
+  {
+    "names": [
+      "Difference",
+      "Average",
+      "Plateau",
+      "Smooth_plateau",
+      "Randomized_Difference",
+      "Edges"
+    ],
+    "products": [
+      "GeoGen",
+      "IlluGen"
+    ]
+  },
+  {
+    "names": [
+      "Fractional_brownian_motion",
+      "Multifractal",
+      "Billow",
+      "Hyperfractal",
+      "Exponential",
+      "Turbulence",
+      "Ridge",
+      "Natural"
+    ],
+    "products": [
+      "GeoGen",
+      "IlluGen"
+    ]
+  },
+  {
+    "names": [
+      "Flat",
+      "Follow_ground",
+      "Slope_oriented"
+    ],
+    "products": [
+      "GeoGen",
+      "IlluGen"
+    ]
+  },
+  {
+    "names": [
+      "Flipbook",
+      "Sequence"
+    ],
+    "products": [
+      "GeoGen",
+      "IlluGen"
+    ]
+  },
+  {
+    "names": [
+      "Identical",
+      "Half",
+      "Quarter",
+      "Double",
+      "Quadruple",
+      "Viewport",
+      "ViewportHalf",
+      "ViewportQuarter",
+      "ViewportHeighth",
+      "ViewportDouble",
+      "Fixed32",
+      "Fixed64",
+      "Fixed128",
+      "Fixed256",
+      "Fixed512",
+      "Fixed1024",
+      "Fixed2048",
+      "TerrainIdentical",
+      "PlanetIdentical"
+    ],
+    "products": [
+      "GeoGen"
+    ]
+  },
+  {
+    "names": [
+      "Raymarching",
+      "Pathtracing",
+      "Lightmap",
+      "Polygons",
+      "PolygonsLightmap",
+      "Splats",
+      "SplatsLightmap"
+    ],
+    "products": [
+      "GeoGen"
+    ]
+  },
+  {
+    "names": [
+      "Base",
+      "Cliff",
+      "Crevasse",
+      "Island",
+      "Mountain_ridge",
+      "Undulations"
+    ],
+    "products": [
+      "GeoGen"
+    ]
+  },
+  {
+    "names": [
+      "Guided_Tours",
+      "Tutorials",
+      "Live_Streams"
+    ],
+    "products": [
+      "GeoGen",
+      "IlluGen",
+      "LiquiGen"
+    ]
+  },
+  {
+    "names": [
+      "Smooth_Max",
+      "Saturate_Add",
+      "Saturate_Sub"
+    ],
+    "products": [
+      "GeoGen"
+    ]
+  },
+  {
+    "names": [
+      "Smooth_Max",
+      "Flipped_Smooth_Max"
+    ],
+    "products": [
+      "GeoGen"
+    ]
+  },
+  {
+    "names": [
+      "Subtract",
+      "Add_sub"
+    ],
+    "products": [
+      "GeoGen"
+    ]
+  },
+  {
+    "names": [
+      "Input",
+      "Cone",
+      "Hemisphere",
+      "Pyramid",
+      "Ramp",
+      "Crescent",
+      "Crest"
+    ],
+    "products": [
+      "GeoGen"
+    ]
+  },
+  {
+    "names": [
+      "Single_Channel",
+      "Triple_Channel"
+    ],
+    "products": [
+      "GeoGen",
+      "IlluGen",
+      "LiquiGen"
+    ]
+  },
+  {
+    "names": [
+      "Note_Trigger",
+      "Control_Change"
+    ],
+    "products": [
+      "GeoGen",
+      "IlluGen",
+      "LiquiGen"
+    ]
+  },
+  {
+    "names": [
+      "Inherit_from_pin",
+      "Enforce_terrain",
+      "Enforce_planet"
+    ],
+    "products": [
+      "GeoGen",
+      "IlluGen"
+    ]
+  },
+  {
+    "names": [
+      "Alpha",
+      "Darken",
+      "Multiply",
+      "Color_Burn",
+      "Linear_Burn",
+      "Lighten",
+      "Screen",
+      "Color_Dodge",
+      "Linear_Dodge",
+      "Overlay",
+      "Soft_Light",
+      "Hard_Light",
+      "Vivid_Light",
+      "Linear_Light",
+      "Pin_Light",
+      "Difference",
+      "Exclusion",
+      "Subtract",
+      "Divide"
+    ],
+    "products": [
+      "GeoGen"
+    ]
+  },
+  {
+    "names": [
+      "Palette_lock",
+      "Terrain_lock"
+    ],
+    "products": [
+      "GeoGen"
+    ]
+  },
+  {
+    "names": [
+      "Forward",
+      "Backward",
+      "Bidirectional"
+    ],
+    "products": [
+      "GeoGen"
+    ]
+  },
+  {
+    "names": [
+      "Constant",
+      "Linear",
+      "Cosine",
+      "Cubic"
+    ],
+    "products": [
+      "GeoGen",
+      "IlluGen",
+      "LiquiGen"
+    ]
+  },
+  {
+    "names": [
+      "Linear",
+      "Sine",
+      "Quad",
+      "Cubic",
+      "Quart",
+      "Quint",
+      "Expo",
+      "Circ",
+      "Back",
+      "Elastic",
+      "Bounce"
+    ],
+    "products": [
+      "GeoGen",
+      "IlluGen",
+      "LiquiGen"
+    ]
+  },
+  {
+    "names": [
+      "Checkerboard",
+      "Fading_Grid",
+      "None"
+    ],
+    "products": [
+      "GeoGen"
+    ]
+  },
+  {
+    "names": [
+      "Pan_FPS",
+      "Orbit",
+      "Zoom_Mouse",
+      "Zoom_Wheel",
+      "Rotate_Light"
+    ],
+    "products": [
+      "GeoGen",
+      "IlluGen"
+    ]
+  },
+  {
+    "names": [
+      "Square_euclidian",
+      "Euclidian",
+      "Manhattan",
+      "Chebyshev",
+      "Accurate_slopes"
+    ],
+    "products": [
+      "GeoGen"
+    ]
+  },
+  {
+    "names": [
+      "Gaussian_blur",
+      "Expand",
+      "Shrink",
+      "Sharpen"
+    ],
+    "products": [
+      "GeoGen"
+    ]
+  },
+  {
+    "names": [
+      "None",
+      "Square",
+      "Round",
+      "Horizontal",
+      "Vertical"
+    ],
+    "products": [
+      "GeoGen",
+      "IlluGen"
+    ]
+  },
+  {
+    "names": [
+      "Saturate_Add_Sub",
+      "Saturate_Add",
+      "Saturate_Sub"
+    ],
+    "products": [
+      "GeoGen"
+    ]
+  },
+  {
+    "names": [
+      "Timeline",
+      "Parameter"
+    ],
+    "products": [
+      "IlluGen"
+    ]
+  },
+  {
+    "names": [
+      "Random",
+      "Position",
+      "From_Pin"
+    ],
+    "products": [
+      "IlluGen"
+    ]
+  },
+  {
+    "names": [
+      "Color_picker",
+      "Color_Gradient",
+      "Texture_Access",
+      "Constant"
+    ],
+    "products": [
+      "IlluGen"
+    ]
+  },
+  {
+    "names": [
+      "Cone",
+      "Pyramid",
+      "Regular_Polygon",
+      "Regular_Star"
+    ],
+    "products": [
+      "IlluGen"
+    ]
+  },
+  {
+    "names": [
+      "Ignore",
+      "Per_Splat",
+      "Per_Pixel"
+    ],
+    "products": [
+      "IlluGen"
+    ]
+  },
+  {
+    "names": [
+      "Vertices_normal_and_tangent",
+      "Points_orientation"
+    ],
+    "products": [
+      "IlluGen"
+    ]
+  },
+  {
+    "names": [
+      "Constant",
+      "Point_UV"
+    ],
+    "products": [
+      "IlluGen"
+    ]
+  },
+  {
+    "names": [
+      "None",
+      "Horizontal_cell_shift",
+      "Vertical_cell_shift"
+    ],
+    "products": [
+      "IlluGen"
+    ]
+  },
+  {
+    "names": [
+      "Uniform",
+      "Non_Uniform",
+      "Center_Point",
+      "Identity"
+    ],
+    "products": [
+      "IlluGen"
+    ]
+  },
+  {
+    "names": [
+      "Linear_Horizontal",
+      "Linear_Vertical",
+      "Radial",
+      "Angle",
+      "Diamond"
+    ],
+    "products": [
+      "IlluGen"
+    ]
+  },
+  {
+    "names": [
+      "Auto",
+      "Uniform_Light",
+      "Skybox_Light"
+    ],
+    "products": [
+      "IlluGen"
+    ]
+  },
+  {
+    "names": [
+      "Multiply",
+      "Min_Darken",
+      "Max_Lighten",
+      "Overlay",
+      "Screen",
+      "Softlight",
+      "Hardlight",
+      "Dodge",
+      "Burn"
+    ],
+    "products": [
+      "IlluGen"
+    ]
+  },
+  {
+    "names": [
+      "Back",
+      "Front",
+      "Two_sided"
+    ],
+    "products": [
+      "IlluGen"
+    ]
+  },
+  {
+    "names": [
+      "Triangles",
+      "Flipped_triangles",
+      "Alternate_triangles",
+      "Alternate_triangles_primary",
+      "Alternate_triangles_secondary",
+      "Quads"
+    ],
+    "products": [
+      "IlluGen"
+    ]
+  },
+  {
+    "names": [
+      "Direct",
+      "ID_Based",
+      "Noise_Based",
+      "UV_Based",
+      "Position_Based",
+      "Normal_Based"
+    ],
+    "products": [
+      "IlluGen"
+    ]
+  },
+  {
+    "names": [
+      "Square_Euclidean",
+      "Euclidean",
+      "Manhattan",
+      "Chebyshev",
+      "Accurate_slopes"
+    ],
+    "products": [
+      "IlluGen"
+    ]
+  },
+  {
+    "names": [
+      "Honeycomb_Sphere",
+      "Honeycomb_Plane",
+      "Honeycomb_Hexagon"
+    ],
+    "products": [
+      "IlluGen"
+    ]
+  },
+  {
+    "names": [
+      "Linear",
+      "OKLab",
+      "Soft_Blend"
+    ],
+    "products": [
+      "IlluGen"
+    ]
+  },
+  {
+    "names": [
+      "Position",
+      "Color_RGB",
+      "Color_A",
+      "Orientation"
+    ],
+    "products": [
+      "IlluGen"
+    ]
+  },
+  {
+    "names": [
+      "Uniform_Scale",
+      "Non_Uniform_Scale"
+    ],
+    "products": [
+      "IlluGen"
+    ]
+  },
+  {
+    "names": [
+      "X_axis",
+      "Y_axis",
+      "Texture_Largest",
+      "Texture_Smallest",
+      "Ignore_Ratio"
+    ],
+    "products": [
+      "IlluGen"
+    ]
+  },
+  {
+    "names": [
+      "Normalized_index",
+      "Index",
+      "Random_value"
+    ],
+    "products": [
+      "IlluGen"
+    ]
+  },
+  {
+    "names": [
+      "Point",
+      "Face_center",
+      "Scatter"
+    ],
+    "products": [
+      "IlluGen"
+    ]
+  },
+  {
+    "names": [
+      "Euler",
+      "Runge_Kutta_2nd_Order",
+      "Runge_Kutta_4th_Order"
+    ],
+    "products": [
+      "IlluGen"
+    ]
+  },
+  {
+    "names": [
+      "Line",
+      "Circle",
+      "Flat_Spiral",
+      "Sphere_Spiral",
+      "Spline_2D",
+      "Spline_3D"
+    ],
+    "products": [
+      "IlluGen"
+    ]
+  },
+  {
+    "names": [
+      "Directional",
+      "Radial",
+      "Angular"
+    ],
+    "products": [
+      "IlluGen"
+    ]
+  },
+  {
+    "names": [
+      "Tile_ID",
+      "Random",
+      "Small_in_front",
+      "Large_in_front",
+      "Light_in_front",
+      "Dark_in_front",
+      "Checkerboard"
+    ],
+    "products": [
+      "IlluGen"
+    ]
+  },
+  {
+    "names": [
+      "Absolute_clamped",
+      "Relative",
+      "Angle_and_distance"
+    ],
+    "products": [
+      "IlluGen"
+    ]
+  },
+  {
+    "names": [
+      "Uniform",
+      "Symmetrical",
+      "Front_to_back",
+      "Back_to_front",
+      "Gaussian",
+      "Custom"
+    ],
+    "products": [
+      "IlluGen"
+    ]
+  },
+  {
+    "names": [
+      "Square",
+      "Disc",
+      "Cube",
+      "Sphere",
+      "Spline_2D",
+      "Spline_3D"
+    ],
+    "products": [
+      "IlluGen"
+    ]
+  },
+  {
+    "names": [
+      "Multiply",
+      "Min_Darken",
+      "Max_Lighten",
+      "Overlay",
+      "Screen",
+      "Softlight",
+      "Hardlight",
+      "Dodge",
+      "Burn",
+      "Divide_Zero",
+      "Divide_Preserve"
+    ],
+    "products": [
+      "IlluGen"
+    ]
+  },
+  {
+    "names": [
+      "Plane",
+      "Cube",
+      "Spherified_Cube",
+      "Cone",
+      "Cylinder",
+      "Sphere",
+      "Capsule",
+      "Disk",
+      "Torus",
+      "Geodesic_Sphere"
+    ],
+    "products": [
+      "IlluGen"
+    ]
+  },
+  {
+    "names": [
+      "Hemispheric",
+      "UVGridChecker_UV0",
+      "UVGridChecker_UV1",
+      "UVGridChecker_UV2",
+      "UVGridChecker_UV3",
+      "UVGridChecker_P_UV",
+      "Vertex_color",
+      "Vertex_color_P",
+      "Mask_A",
+      "Mask_B",
+      "Mask_C",
+      "Mask_D"
+    ],
+    "products": [
+      "IlluGen"
+    ]
+  },
+  {
+    "names": [
+      "Euclidean",
+      "Chebyshev",
+      "Squircle"
+    ],
+    "products": [
+      "IlluGen"
+    ]
+  },
+  {
+    "names": [
+      "Sobel",
+      "Scharr",
+      "Central_Difference",
+      "Corner_Difference",
+      "Sharp_Voronoi_Edge"
+    ],
+    "products": [
+      "IlluGen"
+    ]
+  },
+  {
+    "names": [
+      "Front",
+      "Back",
+      "Symmetrical",
+      "Uniform",
+      "First_only"
+    ],
+    "products": [
+      "IlluGen"
+    ]
+  },
+  {
+    "names": [
+      "Medium",
+      "High",
+      "Ultra",
+      "Custom"
+    ],
+    "products": [
+      "IlluGen"
+    ]
+  },
+  {
+    "names": [
+      "Curvature",
+      "Curvature_Crest_Only",
+      "Curvature_Crease_Only"
+    ],
+    "products": [
+      "IlluGen"
+    ]
+  },
+  {
+    "names": [
+      "Circle",
+      "Triangle",
+      "Square",
+      "Pentagon",
+      "Hexagon",
+      "Octagon"
+    ],
+    "products": [
+      "IlluGen"
+    ]
+  },
+  {
+    "names": [
+      "Vertex_Color",
+      "Point_Color",
+      "Position_Uniform",
+      "Position_Per_Axis_Scale"
+    ],
+    "products": [
+      "IlluGen"
+    ]
+  },
+  {
+    "names": [
+      "Vertex_Normal",
+      "Point_Forward",
+      "Reflection",
+      "Refraction"
+    ],
+    "products": [
+      "IlluGen"
+    ]
+  },
+  {
+    "names": [
+      "Line",
+      "Filled_Above",
+      "Filled_Below",
+      "Gradient_Above",
+      "Gradient_Below",
+      "Gradient_Symmetrical",
+      "Gradient_Uniform"
+    ],
+    "products": [
+      "IlluGen"
+    ]
+  },
+  {
+    "names": [
+      "UV_Points",
+      "Reflection",
+      "Refraction",
+      "From_Normal"
+    ],
+    "products": [
+      "IlluGen"
+    ]
+  },
+  {
+    "names": [
+      "UV_Coordinate",
+      "Position_On_Plane",
+      "Constant"
+    ],
+    "products": [
+      "IlluGen"
+    ]
+  },
+  {
+    "names": [
+      "Vertices_normal_average",
+      "Points_normal"
+    ],
+    "products": [
+      "IlluGen"
+    ]
+  },
+  {
+    "names": [
+      "Disable",
+      "Constant",
+      "Using_face_normal_and_tangent",
+      "Using_point_orientation"
+    ],
+    "products": [
+      "IlluGen"
+    ]
+  },
+  {
+    "names": [
+      "OKLab",
+      "OKLCh",
+      "Spectral",
+      "HSV_Smooth",
+      "CIELAB"
+    ],
+    "products": [
+      "IlluGen"
+    ]
+  },
+  {
+    "names": [
+      "Rotate_Local_X",
+      "Rotate_Local_Y",
+      "Rotate_Local_Z",
+      "Rotate_Local_XYZ",
+      "Rotate_Global_Around_X",
+      "Rotate_Global_Around_Y",
+      "Rotate_Global_Around_Z",
+      "Rotate_Global_XYZ",
+      "Set_Rotation_Global_XYZ",
+      "Look_At_XYZ"
+    ],
+    "products": [
+      "IlluGen"
+    ]
+  },
+  {
+    "names": [
+      "Torus_Knot",
+      "Helix",
+      "Supershape"
+    ],
+    "products": [
+      "IlluGen"
+    ]
+  },
+  {
+    "names": [
+      "Project",
+      "Import_Image",
+      "Import_Model",
+      "Backplate",
+      "Vector_Field",
+      "Animation",
+      "Export_Image",
+      "Export_Vdb",
+      "Color_Gradient",
+      "Color_Gradient_Image",
+      "Export_Particles"
+    ],
+    "products": [
+      "IlluGen"
+    ]
+  },
+  {
+    "names": [
+      "From_non_black_input",
+      "From_input",
+      "From_node",
+      "All_White",
+      "All_Black"
+    ],
+    "products": [
+      "IlluGen"
+    ]
+  },
+  {
+    "names": [
+      "No_tiling",
+      "Tiling",
+      "Horizontal",
+      "Vertical"
+    ],
+    "products": [
+      "IlluGen"
+    ]
+  },
+  {
+    "names": [
+      "Black",
+      "Clamp_to_edge",
+      "Repeat"
+    ],
+    "products": [
+      "IlluGen"
+    ]
+  },
+  {
+    "names": [
+      "Linear",
+      "Aces",
+      "Hable",
+      "Reinhard",
+      "Reinhard2",
+      "Reinhard_Jodie",
+      "Hejl_Burgess",
+      "Uchimura",
+      "Lottes",
+      "Aces_fitted",
+      "Neutral"
+    ],
+    "products": [
+      "IlluGen"
+    ]
+  },
+  {
+    "names": [
+      "Point_UV",
+      "Point_RGBA_Color",
+      "Point_Pivot_and_ID",
+      "Point_Orientation_Forward",
+      "Point_Orientation_Right"
+    ],
+    "products": [
+      "IlluGen"
+    ]
+  },
+  {
+    "names": [
+      "Multiply",
+      "Min_Darken",
+      "Max_Lighten",
+      "Overlay",
+      "Screen",
+      "Softlight",
+      "Hardlight",
+      "Dodge",
+      "Burn",
+      "Flipped_Sub",
+      "Difference",
+      "Negation",
+      "Exclusion",
+      "LinearBurn",
+      "VividLight",
+      "LinearLight",
+      "PinLight",
+      "Divide",
+      "Reflect",
+      "Glow",
+      "Phoenix"
+    ],
+    "products": [
+      "IlluGen"
+    ]
+  },
+  {
+    "names": [
+      "UV_Checker",
+      "UV_Color_Checker"
+    ],
+    "products": [
+      "IlluGen"
+    ]
+  },
+  {
+    "names": [
+      "Island_Extend",
+      "Island_ID",
+      "RGBA"
+    ],
+    "products": [
+      "IlluGen"
+    ]
+  },
+  {
+    "names": [
+      "No_Mask",
+      "Mask_A",
+      "Mask_B",
+      "Mask_C",
+      "Mask_D"
+    ],
+    "products": [
+      "IlluGen"
+    ]
+  },
+  {
+    "names": [
+      "Random",
+      "Ordered",
+      "From_Pin",
+      "From_Max_Size",
+      "From_Area"
+    ],
+    "products": [
+      "IlluGen"
+    ]
+  },
+  {
+    "names": [
+      "Luminance",
+      "Per_Channel"
+    ],
+    "products": [
+      "IlluGen"
+    ]
+  },
+  {
+    "names": [
+      "Ignore",
+      "Vertex_UV0_U",
+      "Vertex_UV0_V",
+      "Vertex_UV1_U",
+      "Vertex_UV1_V",
+      "Vertex_UV2_U",
+      "Vertex_UV2_V",
+      "Vertex_UV3_U",
+      "Vertex_UV3_V",
+      "Vertex_Color_R",
+      "Vertex_Color_G",
+      "Vertex_Color_B",
+      "Vertex_Color_A",
+      "Vertex_Normal_X",
+      "Vertex_Normal_Y",
+      "Vertex_Normal_Z",
+      "Vertex_Tangent_X",
+      "Vertex_Tangent_Y",
+      "Vertex_Tangent_Z"
+    ],
+    "products": [
+      "IlluGen"
+    ]
+  },
+  {
+    "names": [
+      "Linear",
+      "Partial_Derivates",
+      "Whiteout",
+      "Unreal_Style",
+      "Reorient_Normal",
+      "Reorient_Normal_Bis",
+      "Unity_Style"
+    ],
+    "products": [
+      "IlluGen"
+    ]
+  },
+  {
+    "names": [
+      "Normalized_Point_Index",
+      "Noise",
+      "UV_U_Coordinate",
+      "UV_V_Coordinate",
+      "Position_Along_Z_Axis",
+      "Angle_Around_Z_Axis",
+      "Distance_To_Gizmo",
+      "Constant"
+    ],
+    "products": [
+      "IlluGen"
+    ]
+  },
+  {
+    "names": [
+      "Fit_best",
+      "Fill",
+      "Fit_horizontal",
+      "Fit_vertical",
+      "Stretch"
+    ],
+    "products": [
+      "IlluGen"
+    ]
+  },
+  {
+    "names": [
+      "Vertex_Normal",
+      "Point_Orientation",
+      "Pivot_Orientation"
+    ],
+    "products": [
+      "IlluGen"
+    ]
+  },
+  {
+    "names": [
+      "X_and_Y",
+      "Angle_and_length",
+      "Derivative"
+    ],
+    "products": [
+      "IlluGen"
+    ]
+  },
+  {
+    "names": [
+      "Multiply",
+      "Min_Darken",
+      "Max_Lighten",
+      "Overlay",
+      "Screen",
+      "Softlight",
+      "Hardlight",
+      "Dodge",
+      "Burn",
+      "Divide_Zero",
+      "Divide_Preserve",
+      "Flipped_Sub",
+      "Difference",
+      "Negation",
+      "Exclusion",
+      "LinearBurn",
+      "VividLight",
+      "LinearLight",
+      "PinLight",
+      "Reflect",
+      "Glow",
+      "Phoenix"
+    ],
+    "products": [
+      "IlluGen"
+    ]
+  },
+  {
+    "names": [
+      "Smallest_axis",
+      "Largest_axis",
+      "Uniform"
+    ],
+    "products": [
+      "IlluGen"
+    ]
+  },
+  {
+    "names": [
+      "Multiply",
+      "Divide",
+      "Modulo",
+      "Multiply_by_scalar",
+      "Divide_by_scalar",
+      "Modulo_by_scalar"
+    ],
+    "products": [
+      "IlluGen"
+    ]
+  },
+  {
+    "names": [
+      "Percentage",
+      "Pixels"
+    ],
+    "products": [
+      "IlluGen"
+    ]
+  },
+  {
+    "names": [
+      "Disable",
+      "From_Spline",
+      "From_Points"
+    ],
+    "products": [
+      "IlluGen"
+    ]
+  },
+  {
+    "names": [
+      "Vertex_UV0",
+      "Vertex_UV1",
+      "Vertex_UV2",
+      "Vertex_UV3",
+      "Points_UV"
+    ],
+    "products": [
+      "IlluGen"
+    ]
+  },
+  {
+    "names": [
+      "Cartesian_Grid",
+      "Quincuncx_Grid",
+      "Hexagonal_Grid",
+      "Triangular_Grid"
+    ],
+    "products": [
+      "IlluGen"
+    ]
+  },
+  {
+    "names": [
+      "Auto",
+      "Uniform_Color",
+      "Skybox",
+      "Match_Ambient_Light",
+      "Transparent"
+    ],
+    "products": [
+      "IlluGen"
+    ]
+  },
+  {
+    "names": [
+      "Automatic",
+      "White",
+      "Black"
+    ],
+    "products": [
+      "IlluGen"
+    ]
+  },
+  {
+    "names": [
+      "Disable",
+      "Color_picker",
+      "Using_vertex_color",
+      "Using_point_color",
+      "Sampling_texture"
+    ],
+    "products": [
+      "IlluGen"
+    ]
+  },
+  {
+    "names": [
+      "Square_Euclidean",
+      "Euclidean",
+      "Manhattan",
+      "Chebyshev"
+    ],
+    "products": [
+      "IlluGen"
+    ]
+  },
+  {
+    "names": [
+      "Position_Along_Z_Axis",
+      "Angle_Around_Z_Axis",
+      "Distance_To_Gizmo"
+    ],
+    "products": [
+      "IlluGen"
+    ]
+  },
+  {
+    "names": [
+      "Forward_difference",
+      "Central_difference",
+      "Scharr"
+    ],
+    "products": [
+      "IlluGen"
+    ]
+  },
+  {
+    "names": [
+      "Identical",
+      "Half",
+      "Quarter",
+      "Double",
+      "Quadruple",
+      "Fixed32",
+      "Fixed64",
+      "Fixed128",
+      "Fixed256",
+      "Fixed512",
+      "Fixed1024",
+      "Fixed2048"
+    ],
+    "products": [
+      "IlluGen"
+    ]
+  },
+  {
+    "names": [
+      "Dot_Product_With_Z_Axis",
+      "Look_At_Angle"
+    ],
+    "products": [
+      "IlluGen"
+    ]
+  },
+  {
+    "names": [
+      "Direct_Value",
+      "Gradient",
+      "Texture_Access"
+    ],
+    "products": [
+      "IlluGen"
+    ]
+  },
+  {
+    "names": [
+      "Absolute_clamped",
+      "Relative"
+    ],
+    "products": [
+      "IlluGen"
+    ]
+  },
+  {
+    "names": [
+      "Mirror_Wrap",
+      "Voronoi_Sampling",
+      "Scale_Wrap"
+    ],
+    "products": [
+      "IlluGen"
+    ]
+  },
+  {
+    "names": [
+      "Single_value",
+      "Split_value"
+    ],
+    "products": [
+      "IlluGen"
+    ]
+  },
+  {
+    "names": [
+      "Direct_Value",
+      "Curve",
+      "Texture_Access"
+    ],
+    "products": [
+      "IlluGen"
+    ]
+  },
+  {
+    "names": [
+      "Gaussian_blur",
+      "Expand",
+      "Shrink",
+      "Sharpen",
+      "High_pass",
+      "Smooth_expand",
+      "Smooth_shrink"
+    ],
+    "products": [
+      "IlluGen"
+    ]
+  },
+  {
+    "names": [
+      "Mask_A",
+      "Mask_B",
+      "Mask_C",
+      "Mask_D"
+    ],
+    "products": [
+      "IlluGen"
+    ]
+  },
+  {
+    "names": [
+      "Center",
+      "Bottom"
+    ],
+    "products": [
+      "IlluGen"
+    ]
+  },
+  {
+    "names": [
+      "Point_Color",
+      "Vertex_Color"
+    ],
+    "products": [
+      "IlluGen"
+    ]
+  },
+  {
+    "names": [
+      "Frame_by_Frame",
+      "Blending",
+      "Motion_Vector",
+      "Motion_Vector_Debug"
+    ],
+    "products": [
+      "IlluGen"
+    ]
+  },
+  {
+    "names": [
+      "Point_ID",
+      "Point_ID_Range",
+      "Pivot_ID",
+      "Pivot_ID_Range"
+    ],
+    "products": [
+      "IlluGen"
+    ]
+  },
+  {
+    "names": [
+      "U_Coordinate",
+      "V_Coordinate"
+    ],
+    "products": [
+      "IlluGen"
+    ]
+  },
+  {
+    "names": [
+      "Flipped_Add",
+      "Flipped_Sub",
+      "Orient"
+    ],
+    "products": [
+      "IlluGen"
+    ]
+  },
+  {
+    "names": [
+      "None",
+      "No_Dithering",
+      "Checkerboard",
+      "Bayer_2x2",
+      "Bayer_4x4",
+      "Bayer_8x8",
+      "White_Noise",
+      "Blueish_Noise",
+      "Halftone"
+    ],
+    "products": [
+      "IlluGen"
+    ]
+  },
+  {
+    "names": [
+      "Disable",
+      "Constant",
+      "Using_point_scale",
+      "Using_face_area",
+      "Sampling_texture"
+    ],
+    "products": [
+      "IlluGen"
+    ]
+  },
+  {
+    "names": [
+      "Opaque",
+      "Alpha",
+      "Additive",
+      "Multiplicative",
+      "Multiplicative_2X",
+      "Premultiplied_alpha"
+    ],
+    "products": [
+      "IlluGen"
+    ]
+  },
+  {
+    "names": [
+      "Line",
+      "Quad"
+    ],
+    "products": [
+      "IlluGen"
+    ]
+  },
+  {
+    "names": [
+      "Honeycomb_Sphere",
+      "Honeycomb_Plane",
+      "Honeycomb_Hexagon",
+      "Honeycomb_Spline"
+    ],
+    "products": [
+      "IlluGen"
+    ]
+  },
+  {
+    "names": [
+      "Constant",
+      "Random",
+      "Point_Uniform_scale",
+      "Point_UV_U",
+      "Point_UV_V",
+      "Texture_Access",
+      "Normalized_index",
+      "Point_Index",
+      "Pivot_ID"
+    ],
+    "products": [
+      "IlluGen"
+    ]
+  },
+  {
+    "names": [
+      "Screen",
+      "World"
+    ],
+    "products": [
+      "IlluGen"
+    ]
+  },
+  {
+    "names": [
+      "Constant",
+      "Point_Position",
+      "Pivot_Position",
+      "Point_Forward",
+      "Point_Right",
+      "Point_Up",
+      "Point_Color_RGB",
+      "Point_Non_Uniform_Scale"
+    ],
+    "products": [
+      "IlluGen"
+    ]
+  },
+  {
+    "names": [
+      "Cone",
+      "Pyramid",
+      "Regular_Polygon",
+      "Regular_Star",
+      "Single_Pixel"
+    ],
+    "products": [
+      "IlluGen"
+    ]
+  },
+  {
+    "names": [
+      "White_Noise",
+      "Coherent_Noise"
+    ],
+    "products": [
+      "IlluGen"
+    ]
+  },
+  {
+    "names": [
+      "Keep_current",
+      "Planar",
+      "Cylindrical",
+      "Spherical",
+      "Polar",
+      "Duplicate_from"
+    ],
+    "products": [
+      "IlluGen"
+    ]
+  },
+  {
+    "names": [
+      "Greater_than",
+      "Less_than",
+      "In_range",
+      "Out_range"
+    ],
+    "products": [
+      "IlluGen"
+    ]
+  },
+  {
+    "names": [
+      "Along_Normal",
+      "In_3D_World",
+      "In_3D_Local",
+      "On_Tangent_Plane"
+    ],
+    "products": [
+      "IlluGen"
+    ]
+  },
+  {
+    "names": [
+      "X_positive",
+      "X_negative",
+      "Y_positive",
+      "Y_negative",
+      "Z_positive",
+      "Z_negative"
+    ],
+    "products": [
+      "IlluGen"
+    ]
+  },
+  {
+    "names": [
+      "Max_Component",
+      "Min_Component",
+      "Average",
+      "Colored",
+      "Inherit"
+    ],
+    "products": [
+      "IlluGen"
+    ]
+  },
+  {
+    "names": [
+      "Input",
+      "Cone",
+      "Pyramid",
+      "Regular_Polygon",
+      "Regular_Star",
+      "Single_Pixel"
+    ],
+    "products": [
+      "IlluGen"
+    ]
+  },
+  {
+    "names": [
+      "Albedo",
+      "Roughness",
+      "Reflectivity",
+      "Rim_Reflectivity",
+      "Emission",
+      "Transmission",
+      "Thickness"
+    ],
+    "products": [
+      "LiquiGen"
+    ]
+  },
+  {
+    "names": [
+      "F0_color",
+      "F90_color"
+    ],
+    "products": [
+      "LiquiGen"
+    ]
+  },
+  {
+    "names": [
+      "Triangles",
+      "Speed",
+      "Vorticity",
+      "Curvature"
+    ],
+    "products": [
+      "LiquiGen"
+    ]
+  },
+  {
+    "names": [
+      "Perspective",
+      "Orthographic"
+    ],
+    "products": [
+      "LiquiGen"
+    ]
+  },
+  {
+    "names": [
+      "Particles",
+      "Dynamic_Mesh"
+    ],
+    "products": [
+      "LiquiGen"
+    ]
+  },
+  {
+    "names": [
+      "Water",
+      "Plastic",
+      "Gold",
+      "Iron",
+      "Copper",
+      "Custom"
+    ],
+    "products": [
+      "LiquiGen"
+    ]
+  },
+  {
+    "names": [
+      "Constant",
+      "Shape",
+      "Turbulence",
+      "Drag",
+      "Line",
+      "Toroidal"
+    ],
+    "products": [
+      "LiquiGen"
+    ]
+  },
+  {
+    "names": [
+      "Premultiplied_Alpha",
+      "Straight_Alpha"
+    ],
+    "products": [
+      "LiquiGen"
+    ]
+  },
+  {
+    "names": [
+      "Fixed_Position",
+      "Fixed_Orientation"
+    ],
+    "products": [
+      "LiquiGen"
+    ]
+  },
+  {
+    "names": [
+      "Alembic",
+      "Autodesk_FBX",
+      "Mesh_Flipbook",
+      "Vertex_Animated_Texture",
+      "Wavefront_OBJ"
+    ],
+    "products": [
+      "LiquiGen"
+    ]
+  },
+  {
+    "names": [
+      "Front",
+      "Back",
+      "Refract",
+      "Direct_On_Refract",
+      "Front_In_Back"
+    ],
+    "products": [
+      "LiquiGen"
+    ]
+  },
+  {
+    "names": [
+      "Fill",
+      "Continuous_Generation"
+    ],
+    "products": [
+      "LiquiGen"
+    ]
+  },
+  {
+    "names": [
+      "Fixed",
+      "Towards_Target",
+      "Follow_Normals"
+    ],
+    "products": [
+      "LiquiGen"
+    ]
+  },
+  {
+    "names": [
+      "Usual",
+      "Triangles",
+      "Vertex_Values"
+    ],
+    "products": [
+      "LiquiGen"
+    ]
+  },
+  {
+    "names": [
+      "Bilateral",
+      "Weighted_Laplacian"
+    ],
+    "products": [
+      "LiquiGen"
+    ]
+  },
+  {
+    "names": [
+      "Blender",
+      "Cinema_4D",
+      "Houdini",
+      "Maya",
+      "Unity",
+      "Unreal",
+      "Custom"
+    ],
+    "products": [
+      "LiquiGen"
+    ]
+  },
+  {
+    "names": [
+      "Ignore",
+      "Regular",
+      "Holdout"
+    ],
+    "products": [
+      "LiquiGen"
+    ]
+  },
+  {
+    "names": [
+      "Single_Color",
+      "Color_Ramp",
+      "Color_Gradient"
+    ],
+    "products": [
+      "LiquiGen"
+    ]
+  },
+  {
+    "names": [
+      "Alembic",
+      "Vertex_Animated_Texture"
+    ],
+    "products": [
+      "LiquiGen"
+    ]
+  },
+  {
+    "names": [
+      "Y_Up_Left_Handed",
+      "Y_Up_Right_Handed",
+      "Z_Up_Left_Handed",
+      "Z_Up_Right_Handed"
+    ],
+    "products": [
+      "LiquiGen"
+    ]
+  },
+  {
+    "names": [
+      "None",
+      "Narrow_Band",
+      "Dense"
+    ],
+    "products": [
+      "LiquiGen"
+    ]
+  },
+  {
+    "names": [
+      "None",
+      "Checkerboard",
+      "Uniform_Color",
+      "Units"
+    ],
+    "products": [
+      "LiquiGen"
+    ]
+  },
+  {
+    "names": [
+      "Directional",
+      "Point",
+      "Area"
+    ],
+    "products": [
+      "LiquiGen"
+    ]
+  },
+  {
+    "names": [
+      "Blender",
+      "Cinema_4D",
+      "Houdini",
+      "Maya",
+      "Unity",
+      "Unreal_Engine"
+    ],
+    "products": [
+      "LiquiGen"
+    ]
+  },
+  {
+    "names": [
+      "No_masking",
+      "Mask_RGB",
+      "Mask_RGBA"
+    ],
+    "products": [
+      "LiquiGen"
+    ]
+  },
+  {
+    "names": [
+      "Fixed",
+      "Towards_Target"
+    ],
+    "products": [
+      "LiquiGen"
+    ]
+  },
+  {
+    "names": [
+      "Relative",
+      "Absolute"
+    ],
+    "products": [
+      "LiquiGen"
+    ]
+  },
+  {
+    "names": [
+      "Never",
+      "Zoom_Only",
+      "Zoom_And_Orbit"
+    ],
+    "products": [
+      "LiquiGen"
+    ]
+  },
+  {
+    "names": [
+      "Godot",
+      "Unity",
+      "Unreal"
+    ],
+    "products": [
+      "LiquiGen"
+    ]
+  },
+  {
+    "names": [
+      "Render_Viewport",
+      "Render_All_Path_Tracer",
+      "Render_All_Rasterizer",
+      "Alpha",
+      "Diffuse",
+      "Reflection",
+      "Refraction",
+      "Diffuse_Raster",
+      "Reflection_Raster",
+      "Refraction_Raster",
+      "Depth",
+      "Normals",
+      "Normal_Map",
+      "Albedo",
+      "Roughness",
+      "Reflectivity",
+      "Rim_Reflectivity",
+      "Emission"
+    ],
+    "products": [
+      "LiquiGen"
+    ]
+  },
+  {
+    "names": [
+      "None",
+      "Orbit",
+      "Zoom_Mouse",
+      "Zoom_Wheel"
+    ],
+    "products": [
+      "LiquiGen"
+    ]
+  },
+  {
+    "names": [
+      "Normals",
+      "Normal_Map",
+      "Albedo",
+      "Roughness",
+      "Reflectivity",
+      "Rim_Reflectivity",
+      "Emission"
+    ],
+    "products": [
+      "LiquiGen"
+    ]
+  },
+  {
+    "names": [
+      "None",
+      "Atmosphere",
+      "HDRI",
+      "Uniform_Color",
+      "Shade"
+    ],
+    "products": [
+      "LiquiGen"
+    ]
+  },
+  {
+    "names": [
+      "Voxels",
+      "Pixels"
+    ],
+    "products": [
+      "LiquiGen"
+    ]
+  },
+  {
+    "names": [
+      "Without_Lifetime",
+      "With_Lifetime"
+    ],
+    "products": [
+      "LiquiGen"
+    ]
+  },
+  {
+    "names": [
+      "None",
+      "Black_To_Alpha",
+      "Luminance"
+    ],
+    "products": [
+      "LiquiGen"
+    ]
+  },
+  {
+    "names": [
+      "Trapped_Air",
+      "Wave_Crests"
+    ],
+    "products": [
+      "LiquiGen"
+    ]
+  },
+  {
+    "names": [
+      "Liquid",
+      "Models",
+      "Forces",
+      "Velocity",
+      "Domain"
+    ],
+    "products": [
+      "LiquiGen"
+    ]
+  }
+]

@@ -1,88 +1,105 @@
-"""Consolidate each product's translations and templates without losing entries."""
+"""Merge all four products into one file without changing existing translations."""
+from collections import Counter, defaultdict
+from datetime import datetime
+import hashlib
 import json
 from pathlib import Path
 import shutil
-
-ROOT = Path(__file__).resolve().parents[1]
-PRODUCTS = ('EmberGen', 'GeoGen', 'IlluGen', 'LiquiGen')
-
-
-def unique(pairs):
-    result = {}
-    for key, value in pairs:
-        if key in result:
-            raise ValueError(f'Duplicate JSON key: {key!r}')
-        result[key] = value
-    return result
+from formal_dictionary import PRODUCTS, ROOT, dictionary_path, resolve, unique
 
 
 def merge(paths, product):
-    result = {'id': product.lower() + '-chinese', 'language': 'zh-CN',
-              'translations': {}, 'templates': {}}
+    result = {'id': product.lower() + '-chinese', 'language': 'zh-CN', 'translations': {}, 'templates': {}}
     for path in paths:
         data = json.loads(path.read_text(encoding='utf-8-sig'), object_pairs_hook=unique)
         if data.get('language') != 'zh-CN':
-            raise ValueError(f'Unexpected dictionary language: {path}')
+            raise ValueError(f'Invalid dictionary language: {path}')
+        for key, value in data.get('translations', {}).items():
+            if key and value:
+                result['translations'][key] = value
+                result['templates'].pop(key, None)
+        for key, value in data.get('templates', {}).items():
+            if key and value:
+                result['templates'][key] = value
+    return result
+
+
+def consolidate(products):
+    result = {'id': 'jangafx-chinese', 'language': 'zh-CN', 'schema_version': 2,
+              'translations': {}, 'templates': {}, 'products': {p: {} for p in PRODUCTS}}
+    for kind in ('translations', 'templates'):
+        by_key = defaultdict(dict)
+        for product in PRODUCTS:
+            for key, value in products[product].get(kind, {}).items():
+                if not isinstance(key, str) or not key or not isinstance(value, str) or not value.strip():
+                    raise ValueError(f'Invalid {product} entry: {key!r}')
+                by_key[key][product] = value
+        for key, variants in sorted(by_key.items()):
+            # Stable majority default; preserve every product-specific difference.
+            default = Counter(variants.values()).most_common(1)[0][0]
+            result[kind][key] = default
+            for product, value in variants.items():
+                if value != default:
+                    result['products'][product].setdefault(kind, {})[key] = value
+    for product, scope in result['products'].items():
+        for key in scope.get('translations', {}):
+            if key in products[product].get('templates', {}):
+                scope.setdefault('templates', {})[key] = products[product]['templates'][key]
+        result['products'][product] = {kind: dict(sorted(values.items())) for kind, values in scope.items()}
+        actual = resolve(result, product)
         for kind in ('translations', 'templates'):
-            items = data.get(kind, {})
-            if not isinstance(items, dict):
-                raise ValueError(f'Invalid {kind}: {path}')
-            for key, value in items.items():
-                if not isinstance(key, str) or not key or not isinstance(value, str):
-                    raise ValueError(f'Invalid entry: {path}')
-                previous = result[kind].get(key)
-                if previous is not None and previous != value:
-                    raise ValueError(f'{product}: conflicting {kind}: {key!r}')
-                result[kind][key] = value
-    result['translations'] = dict(sorted(result['translations'].items()))
-    if result['templates']:
-        result['templates'] = dict(sorted(result['templates'].items()))
-    else:
-        result.pop('templates')
+            for key, value in products[product].get(kind, {}).items():
+                if actual[kind].get(key) != value:
+                    raise ValueError(f'Lost {product} {kind}: {key!r}')
     return result
 
 
 def main():
-    archive = ROOT / 'shared/build/archive/dictionaries-before-unify-20260926'
-    common = sorted((ROOT / 'shared/dictionaries').glob('*_zh.json'))
-    plans = []
+    target = dictionary_path()
+    sources = {p: sorted((ROOT / p / 'source/dictionaries').glob('*_zh.json')) for p in PRODUCTS}
+    if not all(sources.values()):
+        if target.is_file() and not any(sources.values()):
+            print('Already consolidated:', target)
+            return
+        raise ValueError('Incomplete pre-migration dictionary sources')
+    if list(target.parent.glob('*_zh.json')):
+        raise ValueError('Shared dictionary already exists; refusing to overwrite it')
+    originals = {p: merge(paths, p) for p, paths in sources.items()}
+    document = consolidate(originals)
+    archive = ROOT / 'shared/build/archive' / ('dictionaries-before-suite-' + datetime.now().strftime('%Y%m%d-%H%M%S'))
+    hashes = {}
+    for product, paths in sources.items():
+        for path in paths:
+            expected = (ROOT / product / 'source/dictionaries').resolve()
+            if path.is_symlink() or path.resolve().parent != expected:
+                raise ValueError('Unsafe dictionary source')
+            backup = archive / product / path.name
+            backup.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(path, backup)
+            digest = hashlib.sha256(path.read_bytes()).hexdigest()
+            if hashlib.sha256(backup.read_bytes()).hexdigest() != digest:
+                raise ValueError('Backup hash mismatch')
+            hashes[path] = digest
+    for path, digest in hashes.items():
+        if hashlib.sha256(path.read_bytes()).hexdigest() != digest:
+            raise ValueError('Dictionary changed during migration')
+    target.parent.mkdir(parents=True, exist_ok=True)
+    temporary = target.with_suffix('.json.tmp')
+    temporary.write_text(json.dumps(document, ensure_ascii=False, indent=2)+'\n', encoding='utf-8')
+    if json.loads(temporary.read_text(encoding='utf-8'), object_pairs_hook=unique) != document:
+        raise ValueError('Merged file verification failed')
+    temporary.replace(target)
+    report = {'backup': str(archive), 'translations': len(document['translations']),
+              'templates': len(document['templates']), 'products': {}}
     for product in PRODUCTS:
-        folder = ROOT / product / 'source/dictionaries'
-        own = sorted(folder.glob('*_zh.json'))
-        paths = own + (common if product != 'EmberGen' else [])
-        if not paths:
-            raise ValueError(f'{product}: missing dictionary')
-        plans.append((product, folder, own, merge(paths, product)))
-    # Validate all products and create complete backups before any replacement.
-    for product, _, paths, _ in plans:
-        backup = archive / product
-        backup.mkdir(parents=True, exist_ok=True)
-        for path in paths:
-            if not (backup / path.name).exists():
-                shutil.copy2(path, backup / path.name)
-    (archive / 'shared').mkdir(parents=True, exist_ok=True)
-    for path in common:
-        if not (archive / 'shared' / path.name).exists():
-            shutil.copy2(path, archive / 'shared' / path.name)
-    report = {}
-    for product, folder, paths, document in plans:
-        target = folder / 'dictionary_zh.json'
-        temporary = folder / 'dictionary_zh.json.tmp'
-        temporary.write_text(json.dumps(document, ensure_ascii=False, indent=2)+'\n', encoding='utf-8')
-        if json.loads(temporary.read_text(encoding='utf-8')) != document:
-            raise ValueError('Dictionary write verification failed')
-        temporary.replace(target)
-        for path in paths:
-            if path != target:
-                path.unlink()
-        report[product] = {'source_files': len(paths)+(len(common) if product != 'EmberGen' else 0),
-                           'translations': len(document['translations']),
-                           'templates': len(document.get('templates', {})), 'missing': 0, 'changed': 0}
-        print(product, report[product])
-    # Shared translations are now embedded in each sibling's sole dictionary.
-    for path in common:
-        path.unlink()
+        report['products'][product] = {'previous_translations': len(originals[product]['translations']),
+            'translation_overrides': len(document['products'][product].get('translations', {})), 'missing': 0, 'changed': 0}
     (archive / 'merge-report.json').write_text(json.dumps(report, indent=2)+'\n', encoding='utf-8')
+    for path, digest in hashes.items():
+        if hashlib.sha256(path.read_bytes()).hexdigest() != digest:
+            raise ValueError('Source changed; retained remaining source files')
+        path.unlink()
+    print(json.dumps(report, indent=2))
 
 
 if __name__ == '__main__':
