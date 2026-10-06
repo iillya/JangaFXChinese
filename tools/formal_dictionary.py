@@ -7,6 +7,7 @@ import hashlib
 import os
 from pathlib import Path
 import tempfile
+import time
 ROOT = Path(__file__).resolve().parents[1]
 PRODUCTS = ('EmberGen', 'GeoGen', 'IlluGen', 'LiquiGen')
 
@@ -138,6 +139,16 @@ def _save_dictionary(target, products, additions):
             temporary.unlink(missing_ok=True)
             raise
     try:
-        temporary.replace(target)
+        # A newly written file can briefly be held by a Windows scanner even
+        # while our named mutex excludes other dictionary writers. Retry only
+        # transient sharing/access failures, keeping the mutex held throughout.
+        for attempt in range(6):
+            try:
+                temporary.replace(target)
+                break
+            except OSError as error:
+                if getattr(error, 'winerror', None) not in (5, 32) or attempt == 5:
+                    raise
+                time.sleep(0.01 * (2 ** attempt))
     finally:
         temporary.unlink(missing_ok=True)

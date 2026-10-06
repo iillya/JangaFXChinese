@@ -4,6 +4,7 @@ from pathlib import Path
 import sys
 import tempfile
 import subprocess
+from unittest import mock
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'tools'))
 import formal_dictionary as formal
@@ -47,6 +48,19 @@ def main():
         formal.save_dictionary(formal.ROOT / 'EmberGen/source/dictionaries/x_zh.json',
                                {'translations': {'Amount':'数量'}})
         assert target.stat().st_mtime_ns == original_time
+        real_replace = Path.replace
+        sharing_failures = 0
+        def temporarily_locked(source, destination):
+            nonlocal sharing_failures
+            if sharing_failures < 2:
+                sharing_failures += 1
+                raise OSError(13, 'sharing violation', str(source), 32)
+            return real_replace(source, destination)
+        with mock.patch.object(Path, 'replace', temporarily_locked):
+            formal.save_dictionary(formal.dictionary_path(),
+                                   {'translations': {'Transient lock': '短暂占用'}})
+        assert sharing_failures == 2
+        assert formal.load_dictionary('GeoGen')['translations']['Transient lock'] == '短暂占用'
         command = '''import sys
 from pathlib import Path
 sys.path.insert(0, sys.argv[1])

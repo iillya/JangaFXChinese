@@ -8,6 +8,20 @@
 
 int main(int argc, char** argv) {
     using namespace JangaFXMatching;
+    // Real generated labels from IlluGen menus and inherited enum choices.
+    {
+        Catalog displayNames;
+        const std::string parent = "来自父级", graph = "来自节点图";
+        const std::string outside = "切换视口范围外红色标记";
+        displayNames.add("From Parent", parent);
+        displayNames.add("From Graph", graph);
+        displayNames.add("Toggle Viewport Red Outside", outside);
+        displayNames.finalize();
+        assert(displayNames.equivalent("_From_parent").translation == &parent);
+        assert(displayNames.equivalent("_From_graph").translation == &graph);
+        assert(displayNames.equivalent("toggle-viewport-red_outside").translation == &outside);
+        assert(displayNames.equivalent("Toggle Viewport Red Outside").translation == &outside);
+    }
     const std::string chinese = "湍流强度", second = "另一译文";
     Catalog catalog;
     catalog.add("Turbulence Intensity", chinese);
