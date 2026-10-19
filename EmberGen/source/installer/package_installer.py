@@ -89,7 +89,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--iscc', type=Path, default=os.environ.get('INNO_ISCC', DEFAULT_ISCC))
     # Keep the release version fixed; change it only at the user's explicit request.
-    parser.add_argument('--version', default='1.0.0')
+    parser.add_argument('--version', default=(ROOT.parent / 'RELEASE_VERSION').read_text(encoding='ascii').strip())
     parser.add_argument('--runtime-dir', type=Path, help='Use an alternate runtime build under this project')
     parser.add_argument('--test-mode', action='store_true')
     args = parser.parse_args()
@@ -99,7 +99,7 @@ def main():
     support = ROOT / 'build/inno/support.dll'
     if not support.is_file(): parser.error('Build support.dll first: source/tools/build_installer.bat')
     if any(name.encode() + b'\0' not in support.read_bytes() for name in (
-            'CheckProductTargetEx', 'StopProductProcesses', 'ReportInstallProgress')):
+            'CheckProductTargetEx', 'StopProductProcesses', 'QueryProductProcesses', 'ReportInstallProgress')):
         parser.error('Rebuild installer support.dll: required installer exports missing')
     entries = payload_entries(args.runtime_dir.resolve() if args.runtime_dir else None)
     current_dictionaries = ';' + ';'.join(name.rsplit('\\', 1)[-1].casefold()

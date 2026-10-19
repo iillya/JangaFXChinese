@@ -11,6 +11,7 @@ from formal_dictionary import load_dictionary, validate_document
 
 
 ROOT = Path(__file__).resolve().parents[1]
+VERSION = (ROOT / "RELEASE_VERSION").read_text(encoding="ascii").strip()
 PRODUCTS = ("EmberGen", "GeoGen", "IlluGen", "LiquiGen")
 
 
@@ -46,7 +47,7 @@ def audit(product: str) -> tuple[int, int, int]:
             raise ValueError(f"{product}: stale staged dictionary: {name}")
     release = ROOT / product / "dist"
     manifest = json.loads((release / "release-manifest.json").read_text(encoding="utf-8"), object_pairs_hook=unique_object)
-    if manifest["version"] != "1.0.0" or Path(manifest["installer"]).name != manifest["installer"]:
+    if manifest["version"] != VERSION or Path(manifest["installer"]).name != manifest["installer"]:
         raise ValueError(f"{product}: invalid release version or installer name")
     if digest(release / manifest["installer"]) != manifest["sha256"]:
         raise ValueError(f"{product}: installer hash differs from release manifest")

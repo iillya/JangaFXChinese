@@ -1,4 +1,4 @@
-// JangaFX installation-path, architecture and running-process validation.
+﻿// JangaFX installation-path, architecture and running-process validation.
 // Explicit force-install closes only the selected host/launcher by full path.
 // No Qt dependency, process injection or shell execution.
 #define WIN32_LEAN_AND_MEAN
@@ -10,6 +10,7 @@
 #include <utility>
 #include <vector>
 #include "install_progress.h"
+#include "install_process.h"
 
 
 namespace {
@@ -86,55 +87,12 @@ bool safeTree(const std::filesystem::path& path, unsigned depth, unsigned& count
     return true;
 }
 
-bool targetProcess(HANDLE process, const std::wstring& root, const std::wstring& product, bool& matches) {
-    std::wstring path(32768, L'\0');
-    DWORD length = static_cast<DWORD>(path.size());
-    if (!QueryFullProcessImageNameW(process, 0, path.data(), &length)) return false;
-    matches = _wcsicmp(path.c_str(), (root + L"\\" + product + L".exe").c_str()) == 0 ||
-        _wcsicmp(path.c_str(), (root + L"\\ChineseLauncher\\" + product + L"ChineseLauncher.exe").c_str()) == 0;
-    return true;
+std::vector<std::wstring> installProcessPaths(const std::wstring& root, const std::wstring& product) {
+    return {root + L"\\" + product + L".exe",
+            root + L"\\ChineseLauncher\\" + product + L"ChineseLauncher.exe"};
 }
-
-bool runningTargets(const std::wstring& root, const std::wstring& product,
-                    std::vector<Handle>& targets, bool forTermination) {
-    const auto host = product + L".exe";
-    const auto launcher = product + L"ChineseLauncher.exe";
-    Handle snapshot(CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0));
-    if (snapshot.value == INVALID_HANDLE_VALUE) return false;
-    PROCESSENTRY32W item{};
-    item.dwSize = sizeof(item);
-    if (!Process32FirstW(snapshot.value, &item)) return false;
-    do {
-        if (_wcsicmp(item.szExeFile, host.c_str()) != 0 &&
-            _wcsicmp(item.szExeFile, launcher.c_str()) != 0) continue;
-        Handle process(OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, item.th32ProcessID));
-        if (!process.value) {
-            if (GetLastError() == ERROR_INVALID_PARAMETER) continue; // Exited meanwhile.
-            return false;
-        }
-        bool matches = false;
-        if (!targetProcess(process.value, root, product, matches)) return false;
-        if (!matches) continue;
-        if (forTermination) {
-            // Re-open with termination rights only after selecting the exact path.
-            // Recheck identity on that handle in case the snapshot PID was reused.
-            if (item.th32ProcessID == GetCurrentProcessId()) return false;
-            Handle writable(OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_TERMINATE | SYNCHRONIZE,
-                                        FALSE, item.th32ProcessID));
-            if (!writable.value) {
-                if (GetLastError() == ERROR_INVALID_PARAMETER) continue;
-                return false;
-            }
-            if (!targetProcess(writable.value, root, product, matches)) return false;
-            if (matches) targets.push_back(std::move(writable));
-        } else targets.push_back(std::move(process));
-    } while (Process32NextW(snapshot.value, &item));
-    return GetLastError() == ERROR_NO_MORE_FILES;
-}
-
 bool hostStopped(const std::wstring& root, const std::wstring& product) {
-    std::vector<Handle> targets;
-    return runningTargets(root, product, targets, false) && targets.empty();
+    return InstallerProcess::state(installProcessPaths(root, product)) == 0;
 }
 
 }
@@ -177,26 +135,9 @@ extern "C" __declspec(dllexport) BOOL __stdcall StopProductProcesses(
     if (!CheckProductTargetEx(directory, productName, TRUE, FALSE, message, capacity)) return FALSE;
     try {
         const std::wstring root(directory), product(productName);
-        std::vector<Handle> targets;
-        if (!runningTargets(root, product, targets, true))
-            return fail(L"无法确认目标进程或取得关闭权限，已停止安装。", message, capacity);
-        const ULONGLONG deadline = GetTickCount64() + 5000;
-        for (const auto& process : targets) {
-            if (WaitForSingleObject(process.value, 0) == WAIT_OBJECT_0) continue;
-            if (!TerminateProcess(process.value, ERROR_CANCELLED) &&
-                WaitForSingleObject(process.value, 0) != WAIT_OBJECT_0)
-                return fail(L"无法强制关闭目标软件，已停止安装。", message, capacity);
-            if (stopped) ++*stopped;
-        }
-        for (const auto& process : targets) {
-            const auto now = GetTickCount64();
-            const DWORD remaining = now < deadline ? static_cast<DWORD>(deadline - now) : 0;
-            if (WaitForSingleObject(process.value, remaining) != WAIT_OBJECT_0)
-                return fail(L"目标进程尚未退出，未开始替换文件，请稍后重试。", message, capacity);
-        }
-        if (!hostStopped(root, product))
-            return fail(L"目标软件重新启动或进程状态无法确认，已停止安装。", message, capacity);
-        return TRUE;
+        if (!InstallerProcess::stop(installProcessPaths(root, product), stopped))
+            return fail(L"无法关闭目标进程、进程重新启动或状态无法确认。尚未替换汉化文件，请重新检测。", message, capacity);
+        return CheckProductTargetEx(directory, productName, TRUE, TRUE, message, capacity);
     } catch (...) { return fail(L"关闭目标进程时出现异常，已停止安装。", message, capacity); }
 }
 
@@ -204,4 +145,14 @@ extern "C" __declspec(dllexport) BOOL __stdcall StopProductProcesses(
 extern "C" __declspec(dllexport) BOOL __stdcall CheckTarget(
     const wchar_t* directory, BOOL checkVersion, wchar_t* message, unsigned capacity) {
     return CheckProductTarget(directory, L"EmberGen", checkVersion, message, capacity);
+}
+
+extern "C" __declspec(dllexport) int __stdcall QueryProductProcesses(
+    const wchar_t* directory, const wchar_t* productName) {
+    try {
+        if (!directory || !productName || !safePath(directory)) return -1;
+        const std::wstring product(productName);
+        if (product != L"EmberGen" && product != L"GeoGen" && product != L"IlluGen" && product != L"LiquiGen") return -1;
+        return InstallerProcess::state(installProcessPaths(directory, product));
+    } catch (...) { return -1; }
 }

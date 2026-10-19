@@ -1,4 +1,4 @@
-; One download and selection UI; retain the validated per-product installers.
+﻿; One download and selection UI; retain the validated per-product installers.
 #ifndef SuiteFiles
   #error Build using tools/build_suite_installer.py
 #endif
@@ -7,7 +7,9 @@
 [Setup]
 AppId=JangaFXChinese.Suite
 AppName=JangaFX 中文补丁
-AppVersion=1.0.0
+AppVersion={#PackageVersion}
+VersionInfoVersion={#PackageVersion}
+VersionInfoProductVersion={#PackageVersion}
 AppPublisher=神说要凑数
 AppPublisherURL=https://space.bilibili.com/281243426
 CreateAppDir=no
@@ -15,7 +17,7 @@ Uninstallable=no
 DisableDirPage=yes
 DisableProgramGroupPage=yes
 OutputDir={#SuiteOutput}
-OutputBaseFilename=JangaFXChinese-v1.0.0-Setup
+OutputBaseFilename=JangaFXChinese-v{#PackageVersion}-Setup
 SetupIconFile={#SuiteIcon}
 SetupArchitecture=x64
 ArchitecturesAllowed=x64os
@@ -71,7 +73,9 @@ var
   Products, Components, Packages, PackageHashes: TArrayOfString;
   DirectoryPage: TInputDirWizardPage;
   LogDirectory: String;
-  SupportVerified, ForceInstallConsent: Boolean;
+  SupportVerified: Boolean;
+  ForceConsents: array of Boolean;
+  SuiteWarnings: String;
   InstallSizes: array of Int64;
 
 function BufferText(Buffer: String): String;
@@ -250,10 +254,10 @@ begin
 end;
 
 function PrepareToInstall(var NeedsRestart: Boolean): String;
-var I: Integer; Message, Running: String;
+var I: Integer;
 begin
   { Finish every path/ownership/payload check before closing any application. }
-  ForceInstallConsent := ForceInstallRequested;
+  SetArrayLength(ForceConsents, GetArrayLength(Products));
   Result := ValidateSelection(False);
   if Result <> '' then Exit;
   try
@@ -269,31 +273,14 @@ begin
     Result := '无法准备安装文件：' + GetExceptionMessage;
     Exit;
   end;
-  Running := '';
+  SuiteWarnings := '';
   for I := 0 to GetArrayLength(Products) - 1 do
     if WizardIsComponentSelected(Components[I]) then begin
-      SetLength(Message, 1024);
-      if not InspectInstallTarget(DirectoryPage.Values[I], Products[I], True, True, Message, 1024) then begin
-        if Running <> '' then Running := Running + '、';
-        Running := Running + Products[I];
-      end;
+      ForceInstallConsent := ForceInstallRequested;
+      Result := EnsureInstallStopped(DirectoryPage.Values[I], Products[I]);
+      ForceConsents[I] := ForceInstallConsent;
+      if Result <> '' then begin Result := Products[I] + '：' + Result; Exit; end;
     end;
-  if Running <> '' then begin
-    ForceInstallConsent := ConfirmForceInstall(Running);
-    if not ForceInstallConsent then begin
-      Result := '未开始安装。请保存工程并退出所选软件，或确认强制安装。';
-      Exit;
-    end;
-  end;
-  if ForceInstallConsent then
-    for I := 0 to GetArrayLength(Products) - 1 do
-      if WizardIsComponentSelected(Components[I]) then begin
-        Result := ForceInstallTarget(DirectoryPage.Values[I], Products[I]);
-        if Result <> '' then begin
-          Result := Products[I] + '：' + Result;
-          Exit;
-        end;
-      end;
   Result := ValidateSelection(True);
 end;
 
@@ -315,7 +302,7 @@ procedure CurStepChanged(CurStep: TSetupStep);
 var
   I, ExitCode, Count, Current, Base, Boundary: Integer;
   TotalSize, CompletedSize: Int64;
-  Filename, Parameters, ChildLog, Channel: String;
+  Filename, Parameters, ChildLog, Channel, Warning: String;
   ProgressConnected: Boolean;
 begin
   if CurStep <> ssInstall then Exit;
@@ -347,7 +334,7 @@ begin
       ChildLog := LogDirectory + '\' + Products[I] + '.log';
       Parameters := '/SP- /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR="' + DirectoryPage.Values[I] +
         '" /TASKS="' + SelectedTasks + '" /LOG="' + ChildLog + '"';
-      if ForceInstallConsent then Parameters := Parameters + ' /FORCEINSTALL';
+      if ForceConsents[I] then Parameters := Parameters + ' /FORCEINSTALL';
       SetLength(Channel, 128);
       ProgressConnected := CreateInstallProgress(WizardForm.ProgressGauge.Handle, Base, Boundary - Base, Channel, 128);
       if ProgressConnected then Parameters := Parameters + ' /SUITEPROGRESS="' + BufferText(Channel) + '"';
@@ -363,7 +350,18 @@ begin
       CompletedSize := CompletedSize + InstallSizes[I];
       WizardForm.ProgressGauge.Position := Boundary;
       Log('Installed ' + Products[I] + ', exit=0');
+      Warning := GetIniString('Install', 'Warnings', '', DirectoryPage.Values[I] + '\ChineseLauncher\.inno\install-state.ini');
+      if Warning <> '' then SuiteWarnings := SuiteWarnings + Products[I] + '：' + Warning + #13#10;
     end;
   WizardForm.StatusLabel.Caption := '所选中文补丁安装完成。';
   WizardForm.FilenameLabel.Caption := '';
+end;
+
+<event('CurPageChanged')>
+procedure SuitePolicyPageChanged(CurPageID: Integer);
+begin
+  if (CurPageID = wpFinished) and (SuiteWarnings <> '') then begin
+    WizardForm.FinishedHeadingLabel.Caption := '安装成功，部分附加功能未完成';
+    WizardForm.FinishedLabel.Caption := SuiteWarnings + #13#10 + '详情请查看各产品安装日志。';
+  end;
 end;

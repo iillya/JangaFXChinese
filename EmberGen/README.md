@@ -8,7 +8,7 @@
 ## 安装
 
 1. 保存工程并退出所有 EmberGen 窗口。
-2. 运行 `dist/EmberGenChinese-v1.0.0-Setup.exe`。
+2. 运行 `dist/EmberGenChinese-v1.0.1-Setup.exe`。
 3. 选择包含 `EmberGen.exe` 的软件目录，例如 `C:\Program Files\JangaFX\EmberGen`。不要选择 `ChineseLauncher` 子目录。
 4. 按需创建桌面或开始菜单快捷方式；默认勾选关联 `.ember` 工程，完成安装。
 5. 使用 **EmberGen 中文版** 快捷方式启动。

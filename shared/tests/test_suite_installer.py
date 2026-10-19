@@ -20,14 +20,14 @@ def compile_child(product, folder):
     script.write_text(f'''[Setup]
 AppId={product}.SuiteFixture
 AppName=Suite child fixture
-AppVersion=1.0.0
+AppVersion={suite.VERSION}
 DefaultDirName={{tmp}}\\suite-fixture
 DisableDirPage=yes
 DisableProgramGroupPage=yes
 Uninstallable=no
 PrivilegesRequired=lowest
 OutputDir={folder}
-OutputBaseFilename={product}Chinese-v1.0.0-Setup
+OutputBaseFilename={product}Chinese-v{suite.VERSION}-Setup
 SetupArchitecture=x64
 Compression=none
 [Tasks]
@@ -65,7 +65,7 @@ begin
 end;
 ''', encoding='utf-8-sig')
     subprocess.run([str(suite.ISCC), str(script)], check=True, stdout=subprocess.DEVNULL)
-    return folder / f'{product}Chinese-v1.0.0-Setup.exe'
+    return folder / f'{product}Chinese-v{suite.VERSION}-Setup.exe'
 
 
 def stub_host(path):

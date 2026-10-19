@@ -1,4 +1,4 @@
-"""Bundle verified v1.0.0 installers behind a single product-selection wizard."""
+"""Bundle verified release installers behind a single product-selection wizard."""
 import argparse
 import hashlib
 import json
@@ -9,10 +9,11 @@ import tempfile
 from audit_release_dictionaries import audit, unique_object
 
 ROOT = Path(__file__).resolve().parents[1]
+VERSION = (ROOT / 'RELEASE_VERSION').read_text(encoding='ascii').strip()
 PRODUCTS = ('EmberGen', 'GeoGen', 'IlluGen', 'LiquiGen')
 ISCC = ROOT.parent / '_ThirdParty/InnoSetup/7.1.0/ISCC.exe'
 SUPPORT = ROOT / 'shared/build/out/support.dll'
-INSTALLER_NAME = 'JangaFXChinese-v1.0.0-Setup.exe'
+INSTALLER_NAME = f'JangaFXChinese-v{VERSION}-Setup.exe'
 
 
 def digest(path):
@@ -37,9 +38,9 @@ def verified_packages():
         release = ROOT / product / 'dist'
         manifest = json.loads((release / 'release-manifest.json').read_text(encoding='utf-8'),
                               object_pairs_hook=unique_object)
-        expected = f'{product}Chinese-v1.0.0-Setup.exe'
+        expected = f'{product}Chinese-v{VERSION}-Setup.exe'
         if manifest['installer'] != expected or manifest.get('test_mode', False):
-            raise ValueError(f'{product}: expected a production v1.0.0 installer')
+            raise ValueError(f'{product}: expected a production v{VERSION} installer')
         installer = release / expected
         if installer.is_symlink() or digest(installer) != manifest['sha256']:
             raise ValueError(f'{product}: installer hash differs')
@@ -66,7 +67,7 @@ def compile_suite(packages, output, test_mode=False):
     if not ISCC.is_file() or not SUPPORT.is_file():
         raise FileNotFoundError('Build Inno Setup support and all four packages first')
     if any(name.encode() + b'\0' not in SUPPORT.read_bytes() for name in (
-            'CheckProductTarget', 'CheckProductTargetEx', 'StopProductProcesses',
+            'CheckProductTarget', 'CheckProductTargetEx', 'StopProductProcesses', 'QueryProductProcesses',
             'CreateInstallProgress', 'CloseInstallProgress', 'ReportInstallProgress')):
         raise ValueError('Native installer validation export missing')
     build = ROOT / 'shared/build/installer'
@@ -86,7 +87,7 @@ def compile_suite(packages, output, test_mode=False):
         if not path.is_file() or not path.is_relative_to(ROOT):
             raise ValueError('Child installers must be regular files under this repository')
         product = package['product']
-        expected = f'{product}Chinese-v1.0.0-Setup.exe'
+        expected = f'{product}Chinese-v{VERSION}-Setup.exe'
         if path.name != expected:
             raise ValueError('Unexpected child installer filename')
         hashed = digest(path)
@@ -110,7 +111,7 @@ def compile_suite(packages, output, test_mode=False):
         files_path, code_path = stage / 'files.iss', stage / 'products.iss'
         files_path.write_text('\n'.join(files)+'\n', encoding='utf-8-sig')
         code_path.write_text('\n'.join(code)+'\n', encoding='utf-8-sig')
-        command = [str(ISCC), f'/DSuiteFiles={files_path}', f'/DSuiteCode={code_path}',
+        command = [str(ISCC), '/DPackageVersion=' + VERSION, f'/DSuiteFiles={files_path}', f'/DSuiteCode={code_path}',
                    f'/DSuiteOutput={stage}', f'/DSupportHash={digest(SUPPORT)}',
                    f'/DSuiteIcon={ROOT / "EmberGen/source/installer/EmberGen.ico"}']
         command.extend(f'/D{record["product"]}InstallSize={record["installed_size_estimate"]}' for record in records)
@@ -122,7 +123,7 @@ def compile_suite(packages, output, test_mode=False):
         (stage / INSTALLER_NAME).replace(destination)
         subprocess.run(['icacls', str(destination), '/inheritance:e'], check=True,
                        stdout=subprocess.DEVNULL)
-    manifest = {'version': '1.0.0', 'test_mode': test_mode, 'installer': INSTALLER_NAME,
+    manifest = {'version': VERSION, 'test_mode': test_mode, 'installer': INSTALLER_NAME,
                 'sha256': digest(destination), 'packages': records}
     (output / 'release-manifest.json').write_text(json.dumps(manifest, ensure_ascii=False, indent=2)+'\n', encoding='utf-8')
     (output / 'SHA256SUMS.txt').write_text(f'{manifest["sha256"]}  {INSTALLER_NAME}\n', encoding='utf-8')
@@ -133,7 +134,7 @@ def main():
     argparse.ArgumentParser(description=__doc__).parse_args()
     installer = compile_suite(verified_packages(), ROOT / 'dist')
     (ROOT / 'dist/README.md').write_text((ROOT / 'docs/install_suite.md').read_text(encoding='utf-8'), encoding='utf-8')
-    print('Built unified v1.0.0 installer:', installer)
+    print('Built unified installer:', installer)
 
 
 if __name__ == '__main__':

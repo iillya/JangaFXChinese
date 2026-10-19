@@ -5,6 +5,7 @@ from pathlib import Path
 import subprocess
 
 ROOT = Path(__file__).resolve().parents[1]
+VERSION = (ROOT / 'RELEASE_VERSION').read_text(encoding='ascii').strip()
 ISCC = ROOT.parent / '_ThirdParty/InnoSetup/7.1.0/ISCC.exe'
 TEMPLATE = ROOT / 'shared/installer/sibling.iss.in'
 DIAGNOSTIC_MARKER = b'JangaFXChineseDiagnosticHook\0'
@@ -17,7 +18,7 @@ def validate_payload(product, stage):
     if not hook.is_file() or not launcher.is_file() or not support.is_file():
         raise ValueError(f'{product}: staged runtime is incomplete')
     if any(name.encode() + b'\0' not in support.read_bytes() for name in (
-            'CheckProductTarget', 'CheckProductTargetEx', 'StopProductProcesses', 'ReportInstallProgress')):
+            'CheckProductTarget', 'CheckProductTargetEx', 'StopProductProcesses', 'QueryProductProcesses', 'ReportInstallProgress')):
         raise ValueError(f'{product}: installer support export is missing')
     if DIAGNOSTIC_MARKER in hook.read_bytes():
         raise ValueError(f'{product}: diagnostic hook cannot be packaged')
@@ -42,7 +43,7 @@ def main():
     if not ISCC.is_file():
         raise FileNotFoundError(ISCC)
     products = json.loads((ROOT / 'products.json').read_text(encoding='utf-8'))
-    template = TEMPLATE.read_text(encoding='utf-8')
+    template = TEMPLATE.read_text(encoding='utf-8-sig')
     for product in ('GeoGen', 'IlluGen', 'LiquiGen'):
         specification = products[product]
         source = ROOT / product
@@ -58,10 +59,10 @@ def main():
         script.write_text(text, encoding='utf-8-sig')
         current_dictionaries = ';' + ';'.join(path.name.casefold() for path in sorted(
             (source / 'build/out/translations').glob('*_zh.json'))) + ';'
-        subprocess.run([str(ISCC), '/DCurrentDictionaryNames=' +
+        subprocess.run([str(ISCC), '/DPackageVersion=' + VERSION, '/DCurrentDictionaryNames=' +
                         current_dictionaries.replace("'", "''"), str(script)],
                        check=True, cwd=script.parent)
-        installer = output / f'{product}Chinese-v1.0.0-Setup.exe'
+        installer = output / f'{product}Chinese-v{VERSION}-Setup.exe'
         # Inno's temporary executable can carry an owner-only DACL when built
         # by a sandbox account. Inherit the release directory's normal access.
         subprocess.run(['icacls', str(installer), '/inheritance:e'],
@@ -72,7 +73,7 @@ def main():
         payload += [('translations/' + path.name, path) for path in sorted(
             (source / 'build/out/translations').glob('*_zh.json'))]
         digest = hashlib.sha256(installer.read_bytes()).hexdigest()
-        manifest = {'version': '1.0.0', 'installer': installer.name, 'sha256': digest,
+        manifest = {'version': VERSION, 'installer': installer.name, 'sha256': digest,
                     'payload': [{'name': name, 'size': path.stat().st_size, 'sha256': hashlib.sha256(path.read_bytes()).hexdigest()}
                                 for name, path in payload]}
         (output / 'release-manifest.json').write_text(json.dumps(manifest, indent=2) + '\n', encoding='utf-8')

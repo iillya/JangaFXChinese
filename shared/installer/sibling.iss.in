@@ -1,4 +1,4 @@
-#define Product "@@PRODUCT@@"
+﻿#define Product "@@PRODUCT@@"
 #define Extension "@@EXTENSION@@"
 #define SourceRoot "@@SOURCE_ROOT@@"
 #define OutputRoot "@@OUTPUT_ROOT@@"
@@ -7,7 +7,9 @@
 [Setup]
 AppId={#Product}Chinese.Inno
 AppName={#Product} 中文补丁
-AppVersion=1.0.0
+AppVersion={#PackageVersion}
+VersionInfoVersion={#PackageVersion}
+VersionInfoProductVersion={#PackageVersion}
 AppPublisher=神说要凑数
 DefaultDirName={autopf}\JangaFX\{#Product}
 AppendDefaultDirName=no
@@ -16,7 +18,7 @@ DisableProgramGroupPage=yes
 UninstallFilesDir={app}\ChineseLauncher\.inno
 UninstallDisplayIcon={app}\{#Product}.exe
 OutputDir={#OutputRoot}
-OutputBaseFilename={#Product}Chinese-v1.0.0-Setup
+OutputBaseFilename={#Product}Chinese-v{#PackageVersion}-Setup
 SetupIconFile={#SourceRoot}\source\installer\{#Product}.ico
 SetupArchitecture=x64
 ArchitecturesAllowed=x64os
@@ -79,6 +81,7 @@ begin
 end;
 
 #include "..\..\..\shared\installer\force_install.iss"
+#include "..\..\..\shared\installer\install_warnings.iss"
 #include "..\..\..\shared\installer\install_progress.iss"
 
 #include "..\..\..\shared\installer\dictionary_migration.iss"
@@ -112,6 +115,8 @@ var
   Entry: TFindRec;
   Message: String;
 begin
+  InstallWarnings := '';
+  ForceInstallConsent := ForceInstallRequested;
   Result := '';
   SetLength(Message, 1024);
   if not InspectInstallTarget(ExpandConstant('{app}'), '{#Product}', True, False, Message, 1024) then begin
@@ -168,16 +173,20 @@ begin
   if RegQueryStringValue(AssociationRoot, Base + '{#Extension}', '', Current) and
      (Current = AssociationId) then begin
     Previous := GetIniString('FileAssociation', 'Previous', '', StateFile);
-    if GetIniString('FileAssociation', 'HadDefault', '0', StateFile) = '1' then
-      RegWriteStringValue(AssociationRoot, Base + '{#Extension}', '', Previous)
-    else begin
-      RegDeleteValue(AssociationRoot, Base + '{#Extension}', '');
+    if GetIniString('FileAssociation', 'HadDefault', '0', StateFile) = '1' then begin
+      if not RegWriteStringValue(AssociationRoot, Base + '{#Extension}', '', Previous) then
+        RaiseException('无法恢复 {#Extension} 原有文件关联，已保留恢复记录。');
+    end else begin
+      if not RegDeleteValue(AssociationRoot, Base + '{#Extension}', '') then
+        RaiseException('无法移除 {#Extension} 中文启动关联，已保留恢复记录。');
       RegDeleteKeyIfEmpty(AssociationRoot, Base + '{#Extension}');
     end;
   end;
   if RegQueryStringValue(AssociationRoot, Base + AssociationId + '\shell\open\command', '', Command) and
      (Command = AssociationCommand) then
-    RegDeleteKeyIncludingSubkeys(AssociationRoot, Base + AssociationId);
+    if not RegDeleteKeyIncludingSubkeys(AssociationRoot, Base + AssociationId) then
+      RaiseException('无法清理中文启动器的文件类型记录，已保留恢复记录。');
+  DeleteIniSection('FileAssociation', StateFile);
 end;
 
 procedure InstallFileAssociation;
@@ -213,13 +222,47 @@ begin
   end;
 end;
 
+procedure BackupExistingPayload;
+var Entry: TFindRec; Names: TArrayOfString; I, Suffix: Integer; Base, Backup, Source, Target: String;
+begin
+  SetArrayLength(Names, 4);
+  Names[0] := '{#Product}ChineseLauncher.exe';
+  Names[1] := 'JangaFXChineseHook.dll';
+  Names[2] := '.inno\support.dll';
+  Names[3] := '.inno\install-state.ini';
+  if FindFirst(InstallRoot + '\translations\*_zh.json', Entry) then begin
+    try repeat
+      if Pos(';' + Lowercase(Entry.Name) + ';', Lowercase('{#CurrentDictionaryNames}')) > 0 then begin
+        I := GetArrayLength(Names); SetArrayLength(Names, I + 1);
+        Names[I] := 'translations\' + Entry.Name;
+      end;
+    until not FindNext(Entry); finally FindClose(Entry); end;
+  end;
+  Base := InstallRoot + '\.inno\backups\' + GetDateTimeString('yyyymmdd-hhnnss', '-', ':');
+  Backup := Base; Suffix := 0;
+  while DirExists(Backup) do begin Suffix := Suffix + 1; Backup := Base + '-' + IntToStr(Suffix); end;
+  for I := 0 to GetArrayLength(Names) - 1 do begin
+    Source := InstallRoot + '\' + Names[I]; Target := Backup + '\' + Names[I];
+    if FileExists(Source) then
+      if not ForceDirectories(ExtractFileDir(Target)) or not CopyFile(Source, Target, True) or
+         (GetSHA256OfFile(Source) <> GetSHA256OfFile(Target)) then
+        RaiseException('无法完成升级前备份，未开始替换汉化文件：' + Source);
+  end;
+end;
+
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
+  if CurStep = ssInstall then begin
+    if EnsureInstallStopped(ExpandConstant('{app}'), '{#Product}') <> '' then
+      RaiseException('尚未安全关闭目标软件，未开始替换汉化文件。');
+    BackupExistingPayload;
+  end;
   if CurStep = ssPostInstall then begin
     if not SetIniString('Install', 'Owner', '{#Product}Chinese.Inno', StateFile) then
-      RaiseException('无法写入安装记录。');
-    MigrateLegacyDictionaries('{#Product}');
-    InstallFileAssociation;
+      RaiseException('文件已安装，但安装记录无法保存；请保留日志并重新运行安装器。');
+    try MigrateLegacyDictionaries('{#Product}'); except AddInstallWarning(GetExceptionMessage); end;
+    try InstallFileAssociation; except AddInstallWarning(GetExceptionMessage); end;
+    FinishInstallPolicy;
   end;
 end;
 

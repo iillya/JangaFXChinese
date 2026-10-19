@@ -36,7 +36,7 @@ def compile_fixture(product, folder):
         text = original.read_text(encoding='utf-8-sig').replace(
             '#define ProductId "EmberGenChinese.Inno.IsolatedTests"', '#define ProductId "' + identifier + '"')
         text = text.replace('SetupIconFile=EmberGen.ico', 'SetupIconFile=' + str(original.parent / 'EmberGen.ico'))
-        definitions = ['/DTestMode=1', '/DPackageVersion=1.0.0', '/DPackageOutput=' + str(folder),
+        definitions = ['/DTestMode=1', '/DPackageVersion=' + suite.VERSION, '/DPackageOutput=' + str(folder),
                        '/DPayloadInclude=' + str(folder / 'payload.iss'), '/DPayloadCode=' + str(folder / 'code.iss'),
                        '/DSupportDll=' + str(ROOT / 'EmberGen/build/inno/support.dll')]
         filename = 'EmberGenChineseInstaller.exe'
@@ -45,8 +45,8 @@ def compile_fixture(product, folder):
         text = original.read_text(encoding='utf-8-sig').replace('AppId={#Product}Chinese.Inno', 'AppId=' + identifier)
         text = text.replace('PrivilegesRequired=admin', 'PrivilegesRequired=lowest')
         text = re.sub(r'#define OutputRoot "[^"]+"', '#define OutputRoot "' + folder.as_posix() + '"', text)
-        definitions = []
-        filename = product + 'Chinese-v1.0.0-Setup.exe'
+        definitions = ['/DPackageVersion=' + suite.VERSION]
+        filename = product + 'Chinese-v' + suite.VERSION + '-Setup.exe'
     text = absolute_includes(text, original)
     script = folder / 'fixture.iss'
     script.write_text(text, encoding='utf-8-sig')

@@ -1,4 +1,4 @@
-; Inno Setup is the sole supported installer. Runtime payload is allowlisted.
+﻿; Inno Setup is the sole supported installer. Runtime payload is allowlisted.
 #ifndef PayloadInclude
   #error Build using source\tools\build_installer.bat
 #endif
@@ -14,6 +14,8 @@
 AppId={#ProductId}
 AppName={#ProductName}
 AppVersion={#PackageVersion}
+VersionInfoVersion={#PackageVersion}
+VersionInfoProductVersion={#PackageVersion}
 AppPublisher=神说要凑数
 AppPublisherURL=https://space.bilibili.com/281243426
 DefaultDirName={autopf}\JangaFX\EmberGen
@@ -114,6 +116,7 @@ begin
 end;
 
 #include "../../../shared/installer/force_install.iss"
+#include "../../../shared/installer/install_warnings.iss"
 #include "../../../shared/installer/install_progress.iss"
 
 function ValidateDirectory(Directory: String; CheckRunning: Boolean): String;
@@ -141,6 +144,8 @@ var
   PreviousDir, ExistingOwner: String;
   RegistryRoot: Integer;
 begin
+  InstallWarnings := '';
+  ForceInstallConsent := ForceInstallRequested;
   Result := ValidateDirectory(ExpandConstant('{app}'), False);
   if Result <> '' then Exit;
   ExistingOwner := GetIniString('Install', 'Owner', '', StateFile);
@@ -200,18 +205,20 @@ end;
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
   if CurStep = ssInstall then begin
+    if EnsureInstallStopped(ExpandConstant('{app}'), 'EmberGen') <> '' then
+      RaiseException('尚未安全关闭目标软件，未开始替换汉化文件。');
     #ifndef TestMode
     if FileExists(ExpandConstant('{userdesktop}\EmberGen 中文版.lnk')) and
       not DeleteFile(ExpandConstant('{userdesktop}\EmberGen 中文版.lnk')) then
-      RaiseException('无法清理旧版当前用户桌面快捷方式，请关闭占用程序后重试。');
+      AddInstallWarning('无法清理旧版当前用户桌面快捷方式，请关闭占用程序后重试。');
     if FileExists(ExpandConstant('{userprograms}\EmberGen 中文版.lnk')) and
       not DeleteFile(ExpandConstant('{userprograms}\EmberGen 中文版.lnk')) then
-      RaiseException('无法清理旧版当前用户开始菜单快捷方式，请关闭占用程序后重试。');
+      AddInstallWarning('无法清理旧版当前用户开始菜单快捷方式，请关闭占用程序后重试。');
     #endif
     BackupExistingPayload;
   end;
   if CurStep = ssPostInstall then begin
-    MigrateLegacyDictionaries('EmberGen');
+    try MigrateLegacyDictionaries('EmberGen'); except AddInstallWarning(GetExceptionMessage); end;
     DeleteIniSection('Hashes', StateFile);
     if not SetIniString('Install', 'Owner', '{#ProductId}', StateFile) then
       RaiseException('文件已安装，但安装记录无法保存；请保留日志并重新运行安装器。');
@@ -221,8 +228,9 @@ begin
       RegDeleteKeyIncludingSubkeys(HKLM64,
         'Software\Microsoft\Windows\CurrentVersion\Uninstall\EmberGenChinese.Inno.Experimental_is1');
       #endif
-    InstallFileAssociation;
-    CleanupInstallerBackups;
+    try InstallFileAssociation; except AddInstallWarning(GetExceptionMessage); end;
+    try CleanupInstallerBackups; except AddInstallWarning(GetExceptionMessage); end;
+    FinishInstallPolicy;
   end;
 end;
 
