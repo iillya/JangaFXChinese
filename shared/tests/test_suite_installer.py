@@ -87,10 +87,18 @@ def main():
         children = fixture / 'children'
         children.mkdir()
         (children / 'marker.txt').write_text('isolated fixture', encoding='utf-8')
-        packages = [{'product': product, 'path': compile_child(product, children)} for product in suite.PRODUCTS]
+        packages = [
+            {
+                'product': product,
+                'path': compile_child(product, children),
+                'manifest': {'payload': [{'name': f'{product}ChineseLauncher.exe', 'size': 1}]},
+            }
+            for product in suite.PRODUCTS
+        ]
         installer = suite.compile_suite(packages, fixture / 'out', test_mode=True)
 
-        def run_case(name, selected, tasks='', invalid=False, failing=False, running=False, force=False, unowned=False):
+        def run_case(name, selected, tasks='', invalid=False, failing=False, running=False,
+                     force=False, conflict=False, locked=False, custom=False):
             case = fixture / name / '节点 工程'
             hosts = {}
             for product in suite.PRODUCTS:
@@ -109,10 +117,19 @@ def main():
                 unrelated.mkdir()
                 shutil.copy2(parent / 'test_startup_support.exe', unrelated / 'GeoGen.exe')
                 processes.append(subprocess.Popen([str(unrelated / 'GeoGen.exe')], creationflags=0x4 | 0x08000000))
-            if unowned:
-                tree = hosts['GeoGen'] / 'ChineseLauncher'
-                tree.mkdir()
-                (tree / 'user-file.txt').write_text('preserve this file', encoding='utf-8')
+            tree = hosts['GeoGen'] / 'ChineseLauncher'
+            if custom:
+                (tree / 'translations').mkdir(parents=True)
+                (tree / 'translations/personal_zh.json').write_text('preserve', encoding='utf-8')
+            if conflict or locked:
+                tree.mkdir(exist_ok=True)
+                launcher = tree / 'GeoGenChineseLauncher.exe'
+                shutil.copy2(parent / 'test_startup_support.exe', launcher)
+                if locked:
+                    (tree / '.inno').mkdir()
+                    (tree / '.inno/install-state.ini').write_text(
+                        '[Install]\nOwner=GeoGenChinese.Inno\n', encoding='utf-8')
+                    processes.append(subprocess.Popen([str(launcher)], creationflags=0x4 | 0x08000000))
             original = {p: suite.digest(d / (p + '.exe')) for p, d in hosts.items()}
             if invalid:
                 (hosts['IlluGen'] / 'IlluGen.exe').unlink()
@@ -127,14 +144,20 @@ def main():
             try:
                 result = subprocess.run(args, timeout=60)
                 if running:
-                    should_close = force and not invalid and not unowned
-                    assert (processes[0].poll() is not None) == should_close, name
+                    should_close = locked and force and not invalid and not conflict
+                    if should_close:
+                        assert processes[0].wait(timeout=5) != 0, name
+                        assert processes[-1].wait(timeout=5) != 0, name
+                    else:
+                        assert processes[0].poll() is None, name
                     assert processes[1].poll() is None and processes[2].poll() is None, name
             finally:
                 for process in processes:
                     if process.poll() is None: process.terminate()
                     process.wait(timeout=5)
-            blocked = (running and not force) or unowned
+            blocked = (locked and not force) or conflict
+            if custom:
+                assert (tree / 'translations/personal_zh.json').read_text('utf-8') == 'preserve'
             if result.returncode != 0 and not invalid and not failing and not blocked and selected != '':
                 for log in [case / 'suite.log', *sorted((case / 'logs').glob('*.log'))]:
                     if log.exists():
@@ -168,10 +191,12 @@ def main():
         run_case('invalid-preflight', 'embergen,geogen,illugen', invalid=True)
         run_case('child-failure', 'embergen,geogen,illugen,liquigen', failing=True)
         run_case('empty-selection', '')
-        run_case('running-no-consent', 'geogen', running=True)
-        run_case('running-force-consent', 'geogen', running=True, force=True)
-        run_case('force-invalid-preflight', 'geogen,illugen', running=True, force=True, invalid=True)
-        run_case('force-unowned-directory', 'geogen', running=True, force=True, unowned=True)
+        run_case('running-without-overlap', 'geogen', running=True)
+        run_case('locked-without-consent', 'geogen', running=True, locked=True)
+        run_case('locked-with-force-consent', 'geogen', running=True, force=True, locked=True)
+        run_case('force-invalid-preflight', 'geogen,illugen', running=True, force=True, locked=True, invalid=True)
+        run_case('force-unowned-target', 'geogen', running=True, force=True, conflict=True)
+        run_case('custom-dictionary-no-conflict', 'geogen', custom=True)
     print('PASS: unified installer selection, auto-detection, Unicode paths, tasks, complete preflight and child failures')
 
 

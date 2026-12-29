@@ -25,6 +25,8 @@ def main():
         for name in current:
             (sources / name).write_text('{"current":"保留"}\n', encoding='utf-8')
         include = ROOT / 'shared/installer/dictionary_migration.iss'
+        paths = include.with_name('install_paths.iss')
+        support = ROOT / 'EmberGen/build/inno/support.dll'
         for product in ('EmberGen', 'GeoGen', 'IlluGen', 'LiquiGen'):
             destination = fixture / product
             dictionaries = destination / 'translations'
@@ -39,6 +41,7 @@ def main():
             script = fixture / (product + '.iss')
             script.write_text(f'''[Setup]
 AppName=Dictionary migration regression
+SetupArchitecture=x64
 AppVersion=1.0.0
 DefaultDirName={destination}
 AppendDefaultDirName=no
@@ -52,12 +55,15 @@ OutputBaseFilename={product}-fixture
 CloseApplications=no
 RestartApplications=no
 [Files]
+Source: "{support}"; Flags: dontcopy
 Source: "{sources}\\*_zh.json"; DestDir: "{{app}}\\translations"; Flags: ignoreversion
 [Code]
 function InstallRoot: String;
 begin
   Result := ExpandConstant('{{app}}');
 end;
+#define ManagedPathLibrary "support.dll"
+#include "{paths}"
 #include "{include}"
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
@@ -66,7 +72,7 @@ end;
 ''', encoding='utf-8-sig')
             subprocess.run([str(ISCC), '/Q', '/DTestMode=1',
                             '/DCurrentDictionaryNames=;' + ';'.join(current) + ';', str(script)],
-                           check=True, capture_output=True, startupinfo=startup)
+                           check=True, startupinfo=startup)
             installer = fixture / (product + '-fixture.exe')
             for _ in range(2):
                 subprocess.run([str(installer), '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART'],

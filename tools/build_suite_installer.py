@@ -80,7 +80,7 @@ def compile_suite(packages, output, test_mode=False):
     # script/log allowance instead of guessing from the installer EXE's size.
     engines = [ISCC.parent / name for name in ('Setup.e64', 'SetupCustomStyle.e64')]
     uninstaller_reserve = max(path.stat().st_size for path in engines if path.is_file()) + 512 * 1024
-    code = [f'SetArrayLength({name}, 4);' for name in ('Products', 'Components', 'Packages', 'PackageHashes', 'InstallSizes')]
+    code = [f'SetArrayLength({name}, 4);' for name in ('Products', 'Components', 'Packages', 'PackageHashes', 'InstallSizes', 'PackageDestinations')]
     records = []
     for index, package in enumerate(packages):
         path = Path(package['path']).resolve()
@@ -96,6 +96,11 @@ def compile_suite(packages, output, test_mode=False):
         # EmberGen's support DLL is outside its runtime payload allowlist.
         if product == 'EmberGen' and not any(entry['name'].replace('\\', '/') == '.inno/support.dll' for entry in payload):
             payload_size += SUPPORT.stat().st_size
+        destinations = {entry['name'].replace('/', '\\') for entry in payload}
+        destinations.add('.inno\\support.dll')
+        if any(';' in name for name in destinations):
+            raise ValueError('Invalid child destination name')
+        code.append(f'PackageDestinations[{index}] := {pascal_string(";".join(sorted(destinations)) + ";")};')
         installed_size = payload_size + uninstaller_reserve
         files.append(f'Source: "{iss_string(path)}"; DestName: "{expected}"; Flags: dontcopy')
         for name, value in [('Products', product), ('Components', product.lower()),

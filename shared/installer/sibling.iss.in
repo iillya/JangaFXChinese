@@ -4,9 +4,13 @@
 #define OutputRoot "@@OUTPUT_ROOT@@"
 #define ForceSupportLibrary "support.dll"
 
+#define ProductId Product + "Chinese.Inno"
+
 [Setup]
-AppId={#Product}Chinese.Inno
+AppId={code:InstallInstanceId}
+UsePreviousLanguage=no
 AppName={#Product} 中文补丁
+UninstallDisplayName={#Product} 中文补丁{code:ShortcutSuffix}
 AppVersion={#PackageVersion}
 VersionInfoVersion={#PackageVersion}
 VersionInfoProductVersion={#PackageVersion}
@@ -53,13 +57,17 @@ Source: "{#SourceRoot}\build\out\JangaFXChineseHook.dll"; DestDir: "{app}\Chines
 Source: "{#SourceRoot}\build\out\translations\*_zh.json"; DestDir: "{app}\ChineseLauncher\translations"; Flags: ignoreversion
 
 [Icons]
-Name: "{autodesktop}\{#Product} 中文版"; Filename: "{app}\ChineseLauncher\{#Product}ChineseLauncher.exe"; WorkingDir: "{app}"; IconFilename: "{app}\{#Product}.exe"; Tasks: desktopicon
-Name: "{autoprograms}\{#Product} 中文版"; Filename: "{app}\ChineseLauncher\{#Product}ChineseLauncher.exe"; WorkingDir: "{app}"; IconFilename: "{app}\{#Product}.exe"; Tasks: startmenuicon
+Name: "{autodesktop}\{#Product} 中文版{code:ShortcutSuffix}"; Filename: "{app}\ChineseLauncher\{#Product}ChineseLauncher.exe"; WorkingDir: "{app}"; IconFilename: "{app}\{#Product}.exe"; Tasks: desktopicon
+Name: "{autoprograms}\{#Product} 中文版{code:ShortcutSuffix}"; Filename: "{app}\ChineseLauncher\{#Product}ChineseLauncher.exe"; WorkingDir: "{app}"; IconFilename: "{app}\{#Product}.exe"; Tasks: startmenuicon
 
 [UninstallDelete]
 Type: files; Name: "{app}\ChineseLauncher\.inno\install-state.ini"
 
 [Code]
+var
+  UpgradeFromKnownInstall: Boolean;
+  SnapshotRoot: String;
+  SnapshotFiles, SnapshotHashes: TArrayOfString;
 function CheckTargetUninstall(Directory, Product: String; CheckVersion: Boolean; Message: String; Capacity: Cardinal): Boolean;
 external 'CheckProductTarget@{app}\ChineseLauncher\.inno\support.dll stdcall uninstallonly delayload';
 function InstallRoot: String;
@@ -80,6 +88,7 @@ begin
   else Result := Buffer;
 end;
 
+#include "..\..\..\shared\installer\install_instance.iss"
 #include "..\..\..\shared\installer\force_install.iss"
 #include "..\..\..\shared\installer\install_warnings.iss"
 #include "..\..\..\shared\installer\install_progress.iss"
@@ -110,40 +119,54 @@ begin
     SuppressibleMsgBox('请选择包含 {#Product}.exe 的软件安装目录。', mbError, MB_OK, IDOK);
 end;
 
+{ The builder lists exactly the dictionaries collected by [Files]. }
+function SiblingPayloadNames: TArrayOfString;
+var Rest, Name: String; Separator, I: Integer;
+begin
+  SetArrayLength(Result, 2);
+  Result[0] := '{#Product}ChineseLauncher.exe';
+  Result[1] := 'JangaFXChineseHook.dll';
+  Rest := Copy('{#CurrentDictionaryNames}', 2, MaxInt);
+  while Rest <> '' do begin
+    Separator := Pos(';', Rest);
+    if Separator = 0 then Break;
+    Name := Copy(Rest, 1, Separator - 1);
+    Delete(Rest, 1, Separator);
+    if Name <> '' then begin
+      I := GetArrayLength(Result);
+      SetArrayLength(Result, I + 1);
+      Result[I] := 'translations\' + Name;
+    end;
+  end;
+end;
+
 function PrepareToInstall(var NeedsRestart: Boolean): String;
-var
-  Entry: TFindRec;
-  Message: String;
+var Message, Owner, Path: String; Names: TArrayOfString; I: Integer;
 begin
   InstallWarnings := '';
-  ForceInstallConsent := ForceInstallRequested;
-  Result := '';
   SetLength(Message, 1024);
   if not InspectInstallTarget(ExpandConstant('{app}'), '{#Product}', True, False, Message, 1024) then begin
     Result := BufferText(Message);
     Exit;
   end;
-  if FileExists(StateFile) and
-     (GetIniString('Install', 'Owner', '', StateFile) <> '{#Product}Chinese.Inno') then begin
-    Result := 'ChineseLauncher 的安装记录属于其他安装器，已停止覆盖。';
+  Owner := GetIniString('Install', 'Owner', '', StateFile);
+  if (FileExists(StateFile) and (Owner <> '{#ProductId}')) or
+     ((Owner = '') and FileExists(InstallRoot + '\.inno\support.dll')) then begin
+    Result := 'ChineseLauncher 的安装记录属于其他安装器或无法确认，已停止覆盖。';
     Exit;
   end;
-  if DirExists(InstallRoot) and not FileExists(StateFile) then begin
-    if FindFirst(InstallRoot + '\*', Entry) then begin
-      try
-        repeat
-          if (Entry.Name <> '.') and (Entry.Name <> '..') then begin
-            Result := 'ChineseLauncher 目录已有其他内容且不属于本安装器，已停止覆盖。';
-            Break;
-          end;
-        until not FindNext(Entry);
-      finally
-        FindClose(Entry);
+  Names := SiblingPayloadNames;
+  if Owner = '' then
+    for I := 0 to GetArrayLength(Names) - 1 do begin
+      Path := InstallRoot + '\' + Names[I];
+      if FileExists(Path) or DirExists(Path) then begin
+        Result := '已有同名汉化文件且没有安装归属：' + Path;
+        Exit;
       end;
     end;
-  end;
-  if Result <> '' then Exit;
-  Result := EnsureInstallStopped(ExpandConstant('{app}'), '{#Product}');
+  UpgradeFromKnownInstall := GetIniString('Install', 'Owner', '', StateFile) = '{#ProductId}';
+  SelectInstallInstance;
+  Result := EnsureInstallReady(ExpandConstant('{app}'), '{#Product}', Names);
 end;
 
 function CheckUninstallTarget: Boolean;
@@ -241,27 +264,61 @@ begin
   Base := InstallRoot + '\.inno\backups\' + GetDateTimeString('yyyymmdd-hhnnss', '-', ':');
   Backup := Base; Suffix := 0;
   while DirExists(Backup) do begin Suffix := Suffix + 1; Backup := Base + '-' + IntToStr(Suffix); end;
+  SnapshotRoot := '';
+  SetArrayLength(SnapshotFiles, GetArrayLength(Names));
+  SetArrayLength(SnapshotHashes, GetArrayLength(Names));
   for I := 0 to GetArrayLength(Names) - 1 do begin
     Source := InstallRoot + '\' + Names[I]; Target := Backup + '\' + Names[I];
-    if FileExists(Source) then
+    if FileExists(Source) then begin
+      RequireInstallDirectory(Backup);
+      SnapshotHashes[I] := GetSHA256OfFile(Source);
       if not ForceDirectories(ExtractFileDir(Target)) or not CopyFile(Source, Target, True) or
-         (GetSHA256OfFile(Source) <> GetSHA256OfFile(Target)) then
+         (SnapshotHashes[I] <> GetSHA256OfFile(Target)) then
         RaiseException('无法完成升级前备份，未开始替换汉化文件：' + Source);
+      SnapshotRoot := Backup;
+      SnapshotFiles[I] := Target;
+    end;
   end;
+end;
+
+procedure CleanupCurrentSnapshot;
+var I: Integer; Target: String;
+begin
+  if SnapshotRoot = '' then Exit;
+  if not CheckInstallCleanupTree(SnapshotRoot) then
+    RaiseException('备份路径异常，已保留本次备份：' + SnapshotRoot);
+  for I := 0 to GetArrayLength(SnapshotFiles) - 1 do begin
+    Target := SnapshotFiles[I];
+    if (Target <> '') and FileExists(Target) then begin
+      if (InspectManagedInstallPath(Target, False, PathInspectOnly) <> 0) or
+         (GetSHA256OfFile(Target) <> SnapshotHashes[I]) then
+        AddInstallWarning('已保留发生变化的备份：' + Target)
+      else if not DeleteFile(Target) then
+        AddInstallWarning('未能清理本次备份：' + Target);
+    end;
+  end;
+  RemoveDir(SnapshotRoot + '\translations');
+  RemoveDir(SnapshotRoot + '\.inno');
+  RemoveDir(SnapshotRoot);
+  RemoveDir(ExtractFileDir(SnapshotRoot));
 end;
 
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
   if CurStep = ssInstall then begin
-    if EnsureInstallStopped(ExpandConstant('{app}'), '{#Product}') <> '' then
-      RaiseException('尚未安全关闭目标软件，未开始替换汉化文件。');
+    RequireInstallReady(ExpandConstant('{app}'), '{#Product}', SiblingPayloadNames);
     BackupExistingPayload;
   end;
   if CurStep = ssPostInstall then begin
-    if not SetIniString('Install', 'Owner', '{#Product}Chinese.Inno', StateFile) then
+    if not SetIniString('Install', 'Owner', '{#ProductId}', StateFile) then
       RaiseException('文件已安装，但安装记录无法保存；请保留日志并重新运行安装器。');
-    try MigrateLegacyDictionaries('{#Product}'); except AddInstallWarning(GetExceptionMessage); end;
-    try InstallFileAssociation; except AddInstallWarning(GetExceptionMessage); end;
+    if UpgradeFromKnownInstall then begin
+      try MigrateLegacyDictionaries('{#Product}'); except AddInstallWarning(GetExceptionMessage); end;
+    end;
+    try if SharedAssociationAvailable then InstallFileAssociation; except AddInstallWarning(GetExceptionMessage); end;
+    if not SharedAssociationAvailable and WizardIsTaskSelected('fileassociation') then
+      AddInstallWarning('已保留其他安装目录的工程关联，可用此目录的中文快捷方式启动。');
+    try CleanupCurrentSnapshot; except AddInstallWarning(GetExceptionMessage); end;
     FinishInstallPolicy;
   end;
 end;

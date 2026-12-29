@@ -63,9 +63,12 @@ begin
     Suffix := Suffix + 1;
     Backup := Base + '-' + IntToStr(Suffix);
   end;
+  RequireInstallDirectory(Backup);
   if not ForceDirectories(Backup) then RaiseException('无法创建旧词典备份，未删除旧词典。');
   for I := 0 to Count - 1 do begin
     Source := Files[I];
+    if InspectManagedInstallPath(Source, False, PathInspectOnly) <> 0 then
+      RaiseException('旧词典路径不可安全访问，已保留原文件：' + Source);
     Target := Backup + '\' + Names[I];
     if not CopyFile(Source, Target, True) or
       (GetSHA256OfFile(Source) <> GetSHA256OfFile(Target)) then

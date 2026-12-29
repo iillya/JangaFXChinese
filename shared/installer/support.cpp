@@ -11,6 +11,7 @@
 #include <vector>
 #include "install_progress.h"
 #include "install_process.h"
+#include "install_paths.h"
 
 
 namespace {
@@ -97,6 +98,14 @@ bool hostStopped(const std::wstring& root, const std::wstring& product) {
 
 }
 
+extern "C" __declspec(dllexport) BOOL __stdcall CheckInstallCleanupTree(const wchar_t* directory) {
+    try {
+        if (InstallPaths::inspect(directory, true, false)) return FALSE;
+        unsigned count = 0;
+        return safeTree(std::filesystem::path(directory), 0, count);
+    } catch (...) { return FALSE; }
+}
+
 extern "C" __declspec(dllexport) BOOL __stdcall CheckProductTargetEx(
     const wchar_t* directory, const wchar_t* productName, BOOL checkVersion, BOOL checkRunning,
     wchar_t* message, unsigned capacity) {
@@ -109,8 +118,9 @@ extern "C" __declspec(dllexport) BOOL __stdcall CheckProductTargetEx(
         const auto host = product + L".exe";
         if (!safePath(root)) return fail(L"请选择本地磁盘上真实存在、无目录链接的软件目录。", message, capacity);
         unsigned count = 0;
-        if (!safeTree(std::filesystem::path(root) / L"ChineseLauncher", 0, count))
-            return fail(L"ChineseLauncher 内含目录链接、不可访问文件或超出检查上限，已停止操作。", message, capacity);
+        if (!InstallPaths::coreDirectories(root) ||
+            (!checkVersion && !safeTree(std::filesystem::path(root) / L"ChineseLauncher", 0, count)))
+            return fail(L"ChineseLauncher 的必要路径或安装记录不安全，请检查链接和访问权限。", message, capacity);
         if (checkVersion) {
             if (!regularFile(root + L"\\" + host.c_str()) || !amd64(root + L"\\" + host.c_str()))
                 return fail(L"请选择包含对应 x64 软件程序的软件目录，不要选择 ChineseLauncher 子目录。", message, capacity);

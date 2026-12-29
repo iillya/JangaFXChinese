@@ -55,9 +55,6 @@ if not errorlevel 0 exit /b 1
 python "%ROOT%shared\tests\test_formal_dictionary.py"
 if errorlevel 1 exit /b 1
 if not errorlevel 0 exit /b 1
-python "%ROOT%shared\tests\test_dictionary_migration.py"
-if errorlevel 1 exit /b 1
-if not errorlevel 0 exit /b 1
 python "%ROOT%tools\stage_sibling_runtime.py"
 if errorlevel 1 exit /b 1
 if not errorlevel 0 exit /b 1
@@ -74,6 +71,9 @@ python "%ROOT%EmberGen\source\tests\test_release_package.py"
 if errorlevel 1 exit /b 1
 if not errorlevel 0 exit /b 1
 call "%ROOT%EmberGen\source\tools\build_installer.bat" --package-only
+if errorlevel 1 exit /b 1
+if not errorlevel 0 exit /b 1
+python "%ROOT%shared\tests\test_dictionary_migration.py"
 if errorlevel 1 exit /b 1
 if not errorlevel 0 exit /b 1
 python "%ROOT%tools\build_sibling_installers.py"

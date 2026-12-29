@@ -11,8 +11,10 @@
 #endif
 
 [Setup]
-AppId={#ProductId}
+AppId={code:InstallInstanceId}
+UsePreviousLanguage=no
 AppName={#ProductName}
+UninstallDisplayName={#ProductName}{code:ShortcutSuffix}
 AppVersion={#PackageVersion}
 VersionInfoVersion={#PackageVersion}
 VersionInfoProductVersion={#PackageVersion}
@@ -74,8 +76,8 @@ Source: "{#SupportDll}"; DestDir: "{app}\ChineseLauncher\.inno"; DestName: "supp
 
 [Icons]
 #ifndef TestMode
-Name: "{autodesktop}\EmberGen 中文版"; Filename: "{app}\ChineseLauncher\EmberGenChineseLauncher.exe"; WorkingDir: "{app}"; IconFilename: "{app}\EmberGen.exe"; IconIndex: 0; Tasks: desktopicon
-Name: "{autoprograms}\EmberGen 中文版"; Filename: "{app}\ChineseLauncher\EmberGenChineseLauncher.exe"; WorkingDir: "{app}"; IconFilename: "{app}\EmberGen.exe"; IconIndex: 0; Tasks: startmenuicon
+Name: "{autodesktop}\EmberGen 中文版{code:ShortcutSuffix}"; Filename: "{app}\ChineseLauncher\EmberGenChineseLauncher.exe"; WorkingDir: "{app}"; IconFilename: "{app}\EmberGen.exe"; IconIndex: 0; Tasks: desktopicon
+Name: "{autoprograms}\EmberGen 中文版{code:ShortcutSuffix}"; Filename: "{app}\ChineseLauncher\EmberGenChineseLauncher.exe"; WorkingDir: "{app}"; IconFilename: "{app}\EmberGen.exe"; IconIndex: 0; Tasks: startmenuicon
 #endif
 
 ; File association backup and restoration are handled in file_association.iss.
@@ -85,6 +87,7 @@ Type: filesandordirs; Name: "{app}\ChineseLauncher"
 
 [Code]
 var
+  UpgradeFromKnownInstall: Boolean;
   PayloadNames: TArrayOfString;
 
 function CheckTargetUninstall(Directory: String; CheckVersion: Boolean; Message: String; Capacity: Cardinal): Boolean;
@@ -115,6 +118,7 @@ begin
   else Result := Buffer;
 end;
 
+#include "../../../shared/installer/install_instance.iss"
 #include "../../../shared/installer/force_install.iss"
 #include "../../../shared/installer/install_warnings.iss"
 #include "../../../shared/installer/install_progress.iss"
@@ -141,8 +145,7 @@ end;
 
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 var
-  PreviousDir, ExistingOwner: String;
-  RegistryRoot: Integer;
+  ExistingOwner: String;
 begin
   InstallWarnings := '';
   ForceInstallConsent := ForceInstallRequested;
@@ -154,18 +157,9 @@ begin
     Result := 'ChineseLauncher 的安装记录属于另一安装器，已停止覆盖。';
     Exit;
   end;
-  RegistryRoot := HKLM64;
-  #ifdef TestMode
-  RegistryRoot := HKCU;
-  #endif
-  if RegQueryStringValue(RegistryRoot,
-    'Software\Microsoft\Windows\CurrentVersion\Uninstall\{#ProductId}_is1',
-    'InstallLocation', PreviousDir) and
-    (CompareText(RemoveBackslashUnlessRoot(PreviousDir), RemoveBackslashUnlessRoot(ExpandConstant('{app}'))) <> 0) then begin
-    Result := '当前安装器一次只管理一个 EmberGen 目录。请先卸载旧目录中的中文补丁，再更换安装位置。';
-    Exit;
-  end;
-  Result := EnsureInstallStopped(ExpandConstant('{app}'), 'EmberGen');
+  UpgradeFromKnownInstall := GetIniString('Install', 'Owner', '', StateFile) = '{#ProductId}';
+  SelectInstallInstance;
+  Result := EnsureInstallReady(ExpandConstant('{app}'), 'EmberGen', PayloadNames);
 end;
 
 procedure BackupExistingPayload;
@@ -186,6 +180,7 @@ begin
           Backup := Base + '-' + IntToStr(Suffix);
         end;
       end;
+      RequireInstallDirectory(Backup);
       Target := Backup + '\' + PayloadNames[I];
       if not ForceDirectories(ExtractFileDir(Target)) or not CopyFile(Source, Target, True) or
         (GetSHA256OfFile(Source) <> GetSHA256OfFile(Target)) then
@@ -205,31 +200,35 @@ end;
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
   if CurStep = ssInstall then begin
-    if EnsureInstallStopped(ExpandConstant('{app}'), 'EmberGen') <> '' then
-      RaiseException('尚未安全关闭目标软件，未开始替换汉化文件。');
+    RequireInstallReady(ExpandConstant('{app}'), 'EmberGen', PayloadNames);
     #ifndef TestMode
-    if FileExists(ExpandConstant('{userdesktop}\EmberGen 中文版.lnk')) and
+    if (InstallShortcutSuffix = '') and FileExists(ExpandConstant('{userdesktop}\EmberGen 中文版.lnk')) and
       not DeleteFile(ExpandConstant('{userdesktop}\EmberGen 中文版.lnk')) then
       AddInstallWarning('无法清理旧版当前用户桌面快捷方式，请关闭占用程序后重试。');
-    if FileExists(ExpandConstant('{userprograms}\EmberGen 中文版.lnk')) and
+    if (InstallShortcutSuffix = '') and FileExists(ExpandConstant('{userprograms}\EmberGen 中文版.lnk')) and
       not DeleteFile(ExpandConstant('{userprograms}\EmberGen 中文版.lnk')) then
       AddInstallWarning('无法清理旧版当前用户开始菜单快捷方式，请关闭占用程序后重试。');
     #endif
     BackupExistingPayload;
   end;
   if CurStep = ssPostInstall then begin
-    try MigrateLegacyDictionaries('EmberGen'); except AddInstallWarning(GetExceptionMessage); end;
+    if UpgradeFromKnownInstall then begin
+      try MigrateLegacyDictionaries('EmberGen'); except AddInstallWarning(GetExceptionMessage); end;
+    end;
     DeleteIniSection('Hashes', StateFile);
     if not SetIniString('Install', 'Owner', '{#ProductId}', StateFile) then
       RaiseException('文件已安装，但安装记录无法保存；请保留日志并重新运行安装器。');
       #ifndef TestMode
       { Remove alternate uninstall records from other installer IDs for the
         same product so they cannot later delete this shared ChineseLauncher. }
-      RegDeleteKeyIncludingSubkeys(HKLM64,
-        'Software\Microsoft\Windows\CurrentVersion\Uninstall\EmberGenChinese.Inno.Experimental_is1');
+      RemoveMatchingLegacyRegistration('Software\Microsoft\Windows\CurrentVersion\Uninstall\EmberGenChinese.Inno.Experimental_is1');
       #endif
-    try InstallFileAssociation; except AddInstallWarning(GetExceptionMessage); end;
-    try CleanupInstallerBackups; except AddInstallWarning(GetExceptionMessage); end;
+    try if SharedAssociationAvailable then InstallFileAssociation; except AddInstallWarning(GetExceptionMessage); end;
+    try
+      if BackupCleanupAllowed(InstallRoot) then CleanupInstallerBackups
+      else AddInstallWarning('旧备份目录结构异常，已保留备份。'); except AddInstallWarning(GetExceptionMessage); end;
+    if not SharedAssociationAvailable and WizardIsTaskSelected('fileassociation') then
+      AddInstallWarning('已保留其他安装目录的工程关联，可用此目录的中文快捷方式启动。');
     FinishInstallPolicy;
   end;
 end;

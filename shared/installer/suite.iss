@@ -76,6 +76,7 @@ var
   SupportVerified: Boolean;
   ForceConsents: array of Boolean;
   SuiteWarnings: String;
+  PackageDestinations: TArrayOfString;
   InstallSizes: array of Int64;
 
 function BufferText(Buffer: String): String;
@@ -98,20 +99,19 @@ begin
   Result := (Directory <> '') and FileExists(AddBackslash(Directory) + Product + '.exe');
 end;
 
-function HasUnownedSiblingFiles(Directory: String): Boolean;
-var Entry: TFindRec;
+function SuitePayloadNames(Index: Integer): TArrayOfString;
+var Rest, Name: String; Separator, Count: Integer;
 begin
-  Result := False;
-  if not FindFirst(Directory + '\ChineseLauncher\*', Entry) then Exit;
-  try
-    repeat
-      if (Entry.Name <> '.') and (Entry.Name <> '..') then begin
-        Result := True;
-        Break;
-      end;
-    until not FindNext(Entry);
-  finally
-    FindClose(Entry);
+  SetArrayLength(Result, 0);
+  Rest := PackageDestinations[Index];
+  while Rest <> '' do begin
+    Separator := Pos(';', Rest);
+    if Separator = 0 then Break;
+    Name := Copy(Rest, 1, Separator - 1);
+    Delete(Rest, 1, Separator);
+    Count := GetArrayLength(Result);
+    SetArrayLength(Result, Count + 1);
+    Result[Count] := Name;
   end;
 end;
 
@@ -183,13 +183,12 @@ begin
   end;
 end;
 
-function ValidateSelection(CheckRunning: Boolean): String;
+function ValidateSelection: String;
 var
   I, SelectedCount: Integer;
-  Directory, Message, Owner: String;
-  #ifndef SuiteTest
-  Previous, Key: String;
-  #endif
+  Directory, Message, Owner, Patch, Destination, Locked: String;
+  Names: TArrayOfString;
+  J: Integer;
 begin
   Result := '';
   if not SupportVerified then begin
@@ -207,7 +206,7 @@ begin
       Directory := RemoveBackslashUnlessRoot(Trim(DirectoryPage.Values[I]));
       DirectoryPage.Values[I] := Directory;
       SetLength(Message, 1024);
-      if not InspectInstallTarget(Directory, Products[I], True, CheckRunning, Message, 1024) then begin
+      if not InspectInstallTarget(Directory, Products[I], True, False, Message, 1024) then begin
         Result := Products[I] + '：' + BufferText(Message);
         Exit;
       end;
@@ -216,19 +215,27 @@ begin
         Result := Products[I] + '：补丁目录属于另一安装器，已停止覆盖。';
         Exit;
       end;
-      if (Products[I] <> 'EmberGen') and (Owner = '') and
-         (FileExists(Directory + '\ChineseLauncher\.inno\install-state.ini') or HasUnownedSiblingFiles(Directory)) then begin
-        Result := Products[I] + '：ChineseLauncher 已有其他内容且不属于本安装器，已停止覆盖。';
+      Names := SuitePayloadNames(I);
+      Locked := '';
+      Result := CheckManagedList(Directory, Names, Locked);
+      if Result <> '' then begin
+        Result := Products[I] + '：' + Result;
         Exit;
       end;
-      #ifndef SuiteTest
-      Key := 'Software\Microsoft\Windows\CurrentVersion\Uninstall\' + Products[I] + 'Chinese.Inno_is1';
-      if RegQueryStringValue(HKLM64, Key, 'InstallLocation', Previous) and
-        (CompareText(RemoveBackslashUnlessRoot(Previous), Directory) <> 0) then begin
-        Result := Products[I] + '：请先卸载旧目录中的中文补丁，再更换安装位置。';
-        Exit;
+      if (Products[I] <> 'EmberGen') and (Owner = '') then begin
+        Patch := Directory + '\ChineseLauncher\';
+        if FileExists(Patch + '.inno\install-state.ini') then begin
+          Result := Products[I] + '：安装归属记录不可确认。';
+          Exit;
+        end;
+        for J := 0 to GetArrayLength(Names) - 1 do begin
+          Destination := Patch + Names[J];
+          if FileExists(Destination) or DirExists(Destination) then begin
+            Result := Products[I] + '：已有同名汉化文件且没有安装归属：' + Destination;
+            Exit;
+          end;
+        end;
       end;
-      #endif
     end;
   end;
   if SelectedCount = 0 then Result := '请至少选择一款已安装的软件。';
@@ -247,7 +254,7 @@ begin
   end;
   if CurPageID = DirectoryPage.ID then begin
     { Check all paths before presenting a running-process confirmation. }
-    Message := ValidateSelection(False);
+    Message := ValidateSelection;
     Result := Message = '';
     if not Result then SuppressibleMsgBox(Message, mbError, MB_OK, IDOK);
   end;
@@ -258,7 +265,7 @@ var I: Integer;
 begin
   { Finish every path/ownership/payload check before closing any application. }
   SetArrayLength(ForceConsents, GetArrayLength(Products));
-  Result := ValidateSelection(False);
+  Result := ValidateSelection;
   if Result <> '' then Exit;
   try
     for I := 0 to GetArrayLength(Products) - 1 do
@@ -277,11 +284,11 @@ begin
   for I := 0 to GetArrayLength(Products) - 1 do
     if WizardIsComponentSelected(Components[I]) then begin
       ForceInstallConsent := ForceInstallRequested;
-      Result := EnsureInstallStopped(DirectoryPage.Values[I], Products[I]);
+      Result := EnsureInstallReady(DirectoryPage.Values[I], Products[I], SuitePayloadNames(I));
       ForceConsents[I] := ForceInstallConsent;
       if Result <> '' then begin Result := Products[I] + '：' + Result; Exit; end;
     end;
-  Result := ValidateSelection(True);
+  Result := ValidateSelection;
 end;
 
 function SelectedTasks: String;
@@ -306,11 +313,21 @@ var
   ProgressConnected: Boolean;
 begin
   if CurStep <> ssInstall then Exit;
-  LogDirectory := ExpandConstant('{localappdata}\JangaFXChinese\install-logs\') + GetDateTimeString('yyyymmdd-hhnnss', '-', ':');
   #ifdef SuiteTest
   LogDirectory := ExpandConstant('{param:TESTLOGDIR|{tmp}}');
+  #else
+  try
+    LogDirectory := ExpandConstant('{localappdata}\JangaFXChinese\install-logs\') +
+      GetDateTimeString('yyyymmdd-hhnnss', '-', ':');
+  except
+    LogDirectory := '';
+  end;
   #endif
-  if not ForceDirectories(LogDirectory) then RaiseException('无法创建安装日志目录。');
+  if (LogDirectory = '') or not ForceDirectories(LogDirectory) then begin
+    LogDirectory := ExpandConstant('{tmp}\JangaFXChildLogs');
+    if not ForceDirectories(LogDirectory) then RaiseException('无法创建临时安装日志目录。');
+    Log('Using temporary child logs: ' + LogDirectory);
+  end;
   Count := 0;
   TotalSize := 0;
   for I := 0 to GetArrayLength(Products) - 1 do

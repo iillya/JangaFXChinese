@@ -42,10 +42,11 @@ def compile_fixture(product, folder):
         filename = 'EmberGenChineseInstaller.exe'
     else:
         original = ROOT / product / 'build/installer/setup.iss'
-        text = original.read_text(encoding='utf-8-sig').replace('AppId={#Product}Chinese.Inno', 'AppId=' + identifier)
+        text = original.read_text(encoding='utf-8-sig').replace(
+            '#define ProductId Product + "Chinese.Inno"', '#define ProductId "' + identifier + '"')
         text = text.replace('PrivilegesRequired=admin', 'PrivilegesRequired=lowest')
         text = re.sub(r'#define OutputRoot "[^"]+"', '#define OutputRoot "' + folder.as_posix() + '"', text)
-        definitions = ['/DPackageVersion=' + suite.VERSION]
+        definitions = ['/DPackageVersion=' + suite.VERSION, '/DTestMode=1']
         filename = product + 'Chinese-v' + suite.VERSION + '-Setup.exe'
     text = absolute_includes(text, original)
     script = folder / 'fixture.iss'
@@ -70,15 +71,24 @@ def main():
             child = subprocess.Popen([str(host)], creationflags=0x4 | 0x08000000)
             flags = ['/SP-', '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/TASKS=', '/DIR=' + str(folder)]
             try:
-                refusal = subprocess.run([str(installer), *flags, '/LOG=' + str(folder / 'refused.log')], timeout=45)
-                assert refusal.returncode != 0 and child.poll() is None, product
-                assert not (folder / 'ChineseLauncher').exists(), product
-                installed = subprocess.run([str(installer), *flags, '/FORCEINSTALL', '/LOG=' + str(folder / 'forced.log')], timeout=45)
-                assert installed.returncode == 0, (product, installed.returncode)
-                assert child.wait(timeout=5) != 0
+                installed = subprocess.run([str(installer), *flags, '/LOG=' + str(folder / 'fresh.log')], timeout=45)
+                assert installed.returncode == 0 and child.poll() is None, product
             finally:
                 if child.poll() is None: child.terminate()
                 child.wait(timeout=5)
+            target = folder / 'ChineseLauncher'
+            launcher = target / f'{product}ChineseLauncher.exe'
+            shutil.copy2(parent / 'test_startup_support.exe', launcher)
+            locked_child = subprocess.Popen([str(launcher)], creationflags=0x4 | 0x08000000)
+            try:
+                refusal = subprocess.run([str(installer), *flags, '/LOG=' + str(folder / 'refused.log')], timeout=45)
+                assert refusal.returncode != 0 and locked_child.poll() is None, product
+                upgraded = subprocess.run([str(installer), *flags, '/FORCEINSTALL', '/LOG=' + str(folder / 'forced.log')], timeout=45)
+                assert upgraded.returncode == 0, (product, upgraded.returncode)
+                assert locked_child.wait(timeout=5) != 0
+            finally:
+                if locked_child.poll() is None: locked_child.terminate()
+                locked_child.wait(timeout=5)
             try:
                 assert suite.digest(host) == before
                 target = folder / 'ChineseLauncher'
@@ -101,7 +111,7 @@ def main():
                     if not target.exists(): break
                     time.sleep(0.05)
                 assert not target.exists() and suite.digest(host) == before, product
-            print('PASS:', product, 'real script refusal, force install, payload hashes, reinstall and uninstall')
+            print('PASS:', product, 'running original, locked launcher refusal, force install, payload hashes and uninstall')
 
 
 if __name__ == '__main__':
